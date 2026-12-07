@@ -27,7 +27,7 @@
 
 | 层级 | 技术 |
 |------|------|
-| 后端 | Go 1.23+ + Gin + GORM + JWT + WebSocket |
+| 后端 | Go 1.27+ + Gin + GORM + JWT + WebSocket |
 | 前端 | Vue 3 + TypeScript + Pinia + Element Plus + Tailwind CSS 4 |
 | 数据库 | PostgreSQL + Redis |
 | 数据库迁移 | golang-migrate（内嵌版本化 SQL） |

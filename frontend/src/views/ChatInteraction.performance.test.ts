@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 const chatPageSource = readFileSync(resolve(process.cwd(), 'src/views/ChatPage.vue'), 'utf8')
 const mobileChatSource = readFileSync(resolve(process.cwd(), 'src/views/MobileChat.vue'), 'utf8')
 const chatScrollSource = readFileSync(resolve(process.cwd(), 'src/composables/useChatScroll.ts'), 'utf8')
+const virtualListSource = readFileSync(resolve(process.cwd(), 'src/components/VirtualMessageList.vue'), 'utf8')
 const messageUiSource = readFileSync(resolve(process.cwd(), 'src/composables/useChatMessageUi.ts'), 'utf8')
 const attachmentsSource = readFileSync(resolve(process.cwd(), 'src/composables/useChatAttachments.ts'), 'utf8')
 
@@ -61,14 +62,21 @@ describe('chat interaction performance guards', () => {
     expect(mobileChatSource).toContain('bottom: calc(var(--composer-height, 70px) + 12px)')
   })
 
-  it('keeps the desktop conversation on the native DOM scroll path', () => {
-    expect(chatPageSource).toContain('useChatScroll(listEl, uid)')
-    expect(chatPageSource).toContain('v-for="(message, index) in chatStore.messages"')
-    expect(chatPageSource).toContain('class="message-item"')
-    expect(chatPageSource).not.toContain('scroll.virtualizer')
-    expect(chatPageSource).not.toContain('class="virtual-list"')
-    expect(chatPageSource).not.toContain('class="virtual-item"')
-    expect(chatPageSource).not.toContain('CHAT_SCROLL_MARGIN')
+  it('virtualizes desktop and mobile message rows with measured variable heights', () => {
+    for (const source of [chatPageSource, mobileChatSource]) {
+      expect(source).toContain('<VirtualMessageList')
+      expect(source).toContain('ref="virtualListRef"')
+      expect(source).toContain(':items="chatStore.messages"')
+      expect(source).toContain('@range-change="scroll.onVirtualRangeChange"')
+      expect(source).toContain('class="message-item"')
+      expect(source).not.toContain('v-for="(message, index) in chatStore.messages"')
+    }
+    expect(chatPageSource).toContain('useChatScroll(listEl, uid, virtualListRef)')
+    expect(mobileChatSource).toContain('useChatScroll(listEl, uid, virtualListRef)')
+    expect(chatScrollSource).toContain('virtualList?.value')
+    expect(chatScrollSource).toContain('scrollToIndex(index,')
+    expect(virtualListSource).toContain('new ResizeObserver(handleRowResize)')
+    expect(virtualListSource).toContain('OVERSCAN_ROWS')
   })
 
   it('keeps desktop message heights fully laid out for reliable bottom scrolling', () => {

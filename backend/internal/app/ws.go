@@ -111,9 +111,10 @@ func (a *App) wsHandler(c *gin.Context) {
 	})
 
 	session := &Session{
-		userID: userID,
-		conn:   conn,
-		app:    a,
+		userID:   userID,
+		conn:     conn,
+		app:      a,
+		readDone: make(chan struct{}),
 	}
 	go session.writePump(pingPeriod)
 	a.registerSession(session)
@@ -121,7 +122,12 @@ func (a *App) wsHandler(c *gin.Context) {
 }
 
 func (s *Session) readLoop() {
-	defer s.app.unregisterSession(s)
+	defer func() {
+		s.app.unregisterSession(s)
+		if s.readDone != nil {
+			close(s.readDone)
+		}
+	}()
 
 	for {
 		_, payload, err := s.conn.ReadMessage()
@@ -156,7 +162,12 @@ func (s *Session) readLoop() {
 }
 
 func (a *App) registerSession(session *Session) {
-	if !a.hub.Add(session.userID, session) {
+	first, accepted := a.hub.Register(session.userID, session)
+	if !accepted {
+		session.Shutdown()
+		return
+	}
+	if !first {
 		return
 	}
 
@@ -176,7 +187,8 @@ func (a *App) registerSession(session *Session) {
 
 func (a *App) unregisterSession(session *Session) {
 	if a.hub.Remove(session.userID, session) {
-		ctx := context.Background()
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
 		if a.calls != nil {
 			a.calls.Disconnect(ctx, session.userID)
 		}

@@ -1,12 +1,32 @@
 import type { LocalMessageStatus, Message, WsClientChat } from '../types'
 import { toMessageReply } from './messageReply'
 
-let clientMsgSeq = 0
 let tempMessageId = -1
 
+function createRandomUUID() {
+  const cryptoApi = globalThis.crypto
+  if (typeof cryptoApi?.randomUUID === 'function') {
+    return cryptoApi.randomUUID()
+  }
+  if (typeof cryptoApi?.getRandomValues !== 'function') {
+    throw new Error('A cryptographically secure random number generator is required')
+  }
+
+  const bytes = cryptoApi.getRandomValues(new Uint8Array(16))
+  bytes[6] = (bytes[6] & 0x0f) | 0x40
+  bytes[8] = (bytes[8] & 0x3f) | 0x80
+  const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0'))
+  return [
+    hex.slice(0, 4).join(''),
+    hex.slice(4, 6).join(''),
+    hex.slice(6, 8).join(''),
+    hex.slice(8, 10).join(''),
+    hex.slice(10, 16).join(''),
+  ].join('-')
+}
+
 export function createClientMsgId() {
-  clientMsgSeq += 1
-  return `c_${Date.now().toString(36)}_${clientMsgSeq}`
+  return `c_${createRandomUUID()}`
 }
 
 export function nextTempMessageId() {

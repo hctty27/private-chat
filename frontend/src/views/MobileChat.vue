@@ -60,13 +60,16 @@
           @retry="retryInitialMessages"
         />
 
-        <div
+        <VirtualMessageList
           v-if="chatStore.messages.length > 0"
+          ref="virtualListRef"
+          :items="chatStore.messages"
+          @range-change="scroll.onVirtualRangeChange"
+        >
+          <template #default="{ item: message, index }"> 0"
           class="message-list"
         >
           <div
-            v-for="(message, index) in chatStore.messages"
-            :key="message.clientMsgId || message.id"
             class="message-item"
             :data-index="index"
             :data-msg-id="message.id"
@@ -133,7 +136,8 @@
               </div>
             </div>
           </div>
-        </div>
+          </template>
+        </VirtualMessageList>
       </div>
 
       <NewMessageButton
@@ -247,7 +251,7 @@ import { useRouter } from 'vue-router'
 import { useChatStore } from '../stores/chat'
 import { useCallStore } from '../stores/call'
 import { useUserStore } from '../stores/user'
-import { useChatScroll } from '../composables/useChatScroll'
+import { useChatScroll, type VirtualListController } from '../composables/useChatScroll'
 import { useChatComposer } from '../composables/useChatComposer'
 import { useChatAttachments } from '../composables/useChatAttachments'
 import { useChatMessageUi } from '../composables/useChatMessageUi'
@@ -268,6 +272,7 @@ import NewMessageButton from '../components/NewMessageButton.vue'
 import AttachmentSendDialog from '../components/AttachmentSendDialog.vue'
 import MessageActionMenu from '../components/MessageActionMenu.vue'
 import MessageReplyQuote from '../components/MessageReplyQuote.vue'
+import VirtualMessageList from '../components/VirtualMessageList.vue'
 import ReplyComposerBar from '../components/ReplyComposerBar.vue'
 import AvailabilityDialog from '../components/AvailabilityDialog.vue'
 import VoiceCallButton from '../components/VoiceCallButton.vue'
@@ -285,6 +290,7 @@ const mobileHistory = useMobileChatHistory(router)
 
 const chatting = ref(false)
 const listEl = ref<HTMLElement | null>(null)
+const virtualListRef = ref<VirtualListController | null>(null)
 const inputEl = ref<HTMLTextAreaElement | null>(null)
 const inputBarEl = ref<HTMLElement | null>(null)
 const fileEl = ref<HTMLInputElement | null>(null)
@@ -306,7 +312,7 @@ const actionMenuY = ref(0)
 const actionMessage = ref<Message | null>(null)
 const replyingTo = ref<Message | null>(null)
 
-const scroll = useChatScroll(listEl, uid)
+const scroll = useChatScroll(listEl, uid, virtualListRef)
 const composer = useChatComposer({
   inputEl,
   emojiOpen,

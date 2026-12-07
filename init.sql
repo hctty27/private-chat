@@ -52,8 +52,8 @@ CREATE TABLE IF NOT EXISTS t_file (
     created_at            TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     confirmed_at          TIMESTAMPTZ,
     CONSTRAINT uk_file_object_conversation UNIQUE (object_key, conversation_id),
-    CONSTRAINT ck_file_expected_size CHECK (expected_size >= 0 AND expected_size <= 104857600),
-    CONSTRAINT ck_file_actual_size CHECK (actual_size IS NULL OR (actual_size >= 0 AND actual_size <= 104857600)),
+    CONSTRAINT ck_file_expected_size CHECK (expected_size >= 0 AND expected_size <= 524288000),
+    CONSTRAINT ck_file_actual_size CHECK (actual_size IS NULL OR (actual_size >= 0 AND actual_size <= 524288000)),
     CONSTRAINT ck_file_status CHECK (status IN ('pending', 'ready'))
 );
 
@@ -82,7 +82,7 @@ CREATE TABLE IF NOT EXISTS t_message (
     is_read         SMALLINT NOT NULL DEFAULT 0,
     reply_to_message_id BIGINT REFERENCES t_message(id) ON DELETE SET NULL,
     created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT ck_message_msg_type CHECK (msg_type IN (1, 2, 3, 4, 5)),
+    CONSTRAINT ck_message_msg_type CHECK (msg_type IN (1, 2, 3, 4, 5, 6)),
     CONSTRAINT ck_message_is_read CHECK (is_read IN (0, 1))
 );
 
