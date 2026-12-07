@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"os/signal"
+	"syscall"
 
 	"privatechat/internal/app"
 	"privatechat/internal/config"
@@ -64,7 +66,9 @@ func run(args []string) error {
 		if err != nil {
 			return err
 		}
-		return srv.Run()
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		return srv.Run(ctx)
 	default:
 		return fmt.Errorf("unsupported command %q", command)
 	}

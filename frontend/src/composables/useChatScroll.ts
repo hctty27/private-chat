@@ -10,9 +10,14 @@ export interface ConversationScrollAnchor {
   offset: number
 }
 
+export interface VirtualListController {
+  scrollToIndex(index: number, align?: 'start' | 'center' | 'end', offset?: number): void
+}
+
 export function useChatScroll(
   listEl: Ref<HTMLElement | null>,
   uid: Ref<number>,
+  virtualList?: Ref<VirtualListController | null>,
 ) {
   const chatStore = useChatStore()
   const loading = ref(false)
@@ -160,11 +165,20 @@ export function useChatScroll(
     return null
   }
 
-  function restoreAnchorPosition(anchor: ConversationScrollAnchor) {
+  async function restoreAnchorPosition(anchor: ConversationScrollAnchor) {
     if (!listEl.value) return false
-    const item = listEl.value.querySelector<HTMLElement>(
+    let item = listEl.value.querySelector<HTMLElement>(
       `.message-item[data-msg-id="${anchor.messageId}"]`
     )
+    if (!item && virtualList?.value) {
+      const index = chatStore.messages.findIndex(message => message.id === anchor.messageId)
+      if (index < 0) return false
+      virtualList.value.scrollToIndex(index, 'start', anchor.offset)
+      await nextTick()
+      item = listEl.value.querySelector<HTMLElement>(
+        `.message-item[data-msg-id="${anchor.messageId}"]`
+      )
+    }
     if (!item) return false
 
     const delta = item.getBoundingClientRect().top - listEl.value.getBoundingClientRect().top - anchor.offset
@@ -176,7 +190,7 @@ export function useChatScroll(
     if (!chatStore.messages.some((message) => message.id === anchor.messageId)) return false
 
     await nextTick()
-    const restored = restoreAnchorPosition(anchor)
+    const restored = await restoreAnchorPosition(anchor)
     wasNearBottom = isNearBottom(80)
     return restored
   }
@@ -185,6 +199,7 @@ export function useChatScroll(
     const index = chatStore.messages.findIndex((message) => message.id === messageId)
     if (index < 0 || !listEl.value) return false
 
+    if (virtualList?.value) virtualList.value.scrollToIndex(index, 'center')
     await nextTick()
     const item = listEl.value.querySelector<HTMLElement>(
       `.message-item[data-msg-id="${messageId}"]`
@@ -252,7 +267,7 @@ export function useChatScroll(
       }
 
       await nextTick()
-      if (anchor) restoreAnchorPosition(anchor)
+      if (anchor) await restoreAnchorPosition(anchor)
       syncMessageObserver()
     } finally {
       isLoadingMore = false
@@ -356,6 +371,13 @@ export function useChatScroll(
     })
   }
 
+  function onVirtualRangeChange() {
+    nextTick(() => {
+      syncMessageObserver()
+      scheduleReadCheck()
+    })
+  }
+
   function onListReady(el: HTMLElement | null) {
     if (el) bindScrollListener()
   }
@@ -393,6 +415,7 @@ export function useChatScroll(
     sendReadReceipt,
     onContactChange,
     onMessagesChange,
+    onVirtualRangeChange,
     onListReady,
     onSelectContact,
     cleanup,

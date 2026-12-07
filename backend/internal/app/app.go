@@ -2,7 +2,10 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net"
+	"net/http"
 	"time"
 
 	"privatechat/internal/auth"
@@ -106,8 +109,86 @@ func NewApp() (*App, error) {
 	return app, nil
 }
 
-func (a *App) Run() error {
-	return a.router.Run(a.cfg.ListenAddr)
+const (
+	websocketShutdownTimeout = 5 * time.Second
+	httpShutdownTimeout      = 10 * time.Second
+)
+
+func (a *App) Run(ctx context.Context) error {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	listener, err := net.Listen("tcp", a.cfg.ListenAddr)
+	if err != nil {
+		return errors.Join(fmt.Errorf("listen on %s: %w", a.cfg.ListenAddr, err), a.closeResources())
+	}
+	server := &http.Server{
+		Addr:              a.cfg.ListenAddr,
+		Handler:           a.router,
+		ReadHeaderTimeout: 5 * time.Second,
+		IdleTimeout:       90 * time.Second,
+		MaxHeaderBytes:    1 << 20,
+	}
+	return runHTTPServer(ctx, server, listener, a.hub, a.closeResources)
+}
+
+func runHTTPServer(ctx context.Context, server *http.Server, listener net.Listener, hub *Hub, cleanup func() error) error {
+	serveResult := make(chan error, 1)
+	go func() { serveResult <- server.Serve(listener) }()
+	cleanupResources := func() error {
+		if cleanup == nil {
+			return nil
+		}
+		return cleanup()
+	}
+	select {
+	case serveErr := <-serveResult:
+		if errors.Is(serveErr, http.ErrServerClosed) {
+			serveErr = nil
+		}
+		return errors.Join(serveErr, cleanupResources())
+	case <-ctx.Done():
+	}
+	var shutdownErrors []error
+	if hub != nil {
+		sessionCtx, cancel := context.WithTimeout(context.Background(), websocketShutdownTimeout)
+		if err := hub.Shutdown(sessionCtx); err != nil {
+			shutdownErrors = append(shutdownErrors, fmt.Errorf("close websocket sessions: %w", err))
+		}
+		cancel()
+	}
+	httpCtx, cancel := context.WithTimeout(context.Background(), httpShutdownTimeout)
+	if err := server.Shutdown(httpCtx); err != nil {
+		shutdownErrors = append(shutdownErrors, fmt.Errorf("shutdown HTTP server: %w", err))
+		_ = server.Close()
+	}
+	cancel()
+	if err := cleanupResources(); err != nil {
+		shutdownErrors = append(shutdownErrors, fmt.Errorf("close application resources: %w", err))
+	}
+	serveErr := <-serveResult
+	if !errors.Is(serveErr, http.ErrServerClosed) && serveErr != nil {
+		shutdownErrors = append(shutdownErrors, serveErr)
+	}
+	return errors.Join(shutdownErrors...)
+}
+
+func (a *App) closeResources() error {
+	var closeErrors []error
+	if a.redis != nil {
+		if err := a.redis.Close(); err != nil {
+			closeErrors = append(closeErrors, fmt.Errorf("close redis: %w", err))
+		}
+	}
+	if a.db != nil {
+		sqlDB, err := a.db.DB()
+		if err != nil {
+			closeErrors = append(closeErrors, fmt.Errorf("get postgres connection pool: %w", err))
+		} else if err := sqlDB.Close(); err != nil {
+			closeErrors = append(closeErrors, fmt.Errorf("close postgres: %w", err))
+		}
+	}
+	return errors.Join(closeErrors...)
 }
 
 type readyCheck struct {

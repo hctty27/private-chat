@@ -2,6 +2,9 @@
   "name": "private-chat-frontend",
   "version": "1.0.0",
   "type": "module",
+  "engines": {
+    "node": ">=24 <27"
+  },
   "scripts": {
     "dev": "vite",
     "build": "npm run typecheck && vite build && npm run check:bundle",

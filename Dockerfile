@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM --platform=$BUILDPLATFORM golang:1.23-alpine AS backend-build
+FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine AS backend-build
 ARG TARGETOS
 ARG TARGETARCH
 ARG IP2REGION_VERSION=v3.17.0
@@ -17,7 +17,7 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
 RUN wget -q -O /out/data/ip2region_v4.xdb "https://raw.githubusercontent.com/lionsoul2014/ip2region/${IP2REGION_VERSION}/data/ip2region_v4.xdb" \
     && wget -q -O /out/data/ip2region_v6.xdb "https://raw.githubusercontent.com/lionsoul2014/ip2region/${IP2REGION_VERSION}/data/ip2region_v6.xdb"
 
-FROM --platform=$BUILDPLATFORM node:20-alpine AS frontend-build
+FROM --platform=$BUILDPLATFORM node:26-alpine AS frontend-build
 WORKDIR /src/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci

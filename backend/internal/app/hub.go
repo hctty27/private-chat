@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"sync"
@@ -32,6 +33,7 @@ type Session struct {
 	initOnce sync.Once
 	closed   sync.Once
 	app      *App
+	readDone chan struct{}
 }
 
 func (s *Session) ensureChannels() {
@@ -107,6 +109,30 @@ func (s *Session) writePump(period time.Duration) {
 	}
 }
 
+func (s *Session) Shutdown(ctx context.Context) {
+	s.ensureChannels()
+	select {
+	case <-s.done:
+		return
+	default:
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if ctx.Err() == nil && s.conn != nil {
+		deadline := time.Now().Add(sessionWriteWait)
+		if contextDeadline, ok := ctx.Deadline(); ok && contextDeadline.Before(deadline) {
+			deadline = contextDeadline
+		}
+		_ = s.conn.WriteControl(
+			websocket.CloseMessage,
+			websocket.FormatCloseMessage(websocket.CloseGoingAway, "server shutting down"),
+			deadline,
+		)
+	}
+	s.Close()
+}
+
 func (s *Session) Close() {
 	s.ensureChannels()
 	s.closed.Do(func() {
@@ -120,23 +146,31 @@ func (s *Session) Close() {
 type Hub struct {
 	mu       sync.RWMutex
 	sessions map[int64]map[*Session]struct{}
+	closed   bool
 }
 
 func NewHub() *Hub {
 	return &Hub{sessions: make(map[int64]map[*Session]struct{})}
 }
 
-func (h *Hub) Add(userID int64, session *Session) bool {
+func (h *Hub) Register(userID int64, session *Session) (first, accepted bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-
+	if h.closed {
+		return false, false
+	}
 	userSessions := h.sessions[userID]
-	first := len(userSessions) == 0
+	first = len(userSessions) == 0
 	if userSessions == nil {
 		userSessions = make(map[*Session]struct{})
 		h.sessions[userID] = userSessions
 	}
 	userSessions[session] = struct{}{}
+	return first, true
+}
+
+func (h *Hub) Add(userID int64, session *Session) bool {
+	first, _ := h.Register(userID, session)
 	return first
 }
 
@@ -186,4 +220,30 @@ func (h *Hub) Snapshot() []*Session {
 		}
 	}
 	return result
+}
+
+func (h *Hub) Shutdown(ctx context.Context) error {
+	h.mu.Lock()
+	h.closed = true
+	sessions := make([]*Session, 0)
+	for _, userSessions := range h.sessions {
+		for session := range userSessions {
+			sessions = append(sessions, session)
+		}
+	}
+	h.mu.Unlock()
+	for _, session := range sessions {
+		session.Shutdown(ctx)
+	}
+	for _, session := range sessions {
+		if session.readDone == nil {
+			continue
+		}
+		select {
+		case <-session.readDone:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+	return nil
 }

@@ -1,8 +1,8 @@
 module privatechat
 
-go 1.23.0
+go 1.27.0
 
-toolchain go1.23.12
+toolchain go1.27.4
 
 require (
 	github.com/alicebob/miniredis/v2 v2.38.0

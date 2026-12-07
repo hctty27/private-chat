@@ -1,6 +1,8 @@
 package app
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -145,5 +147,53 @@ func TestSessionSendQueueRejectsSlowClientWithoutBlocking(t *testing.T) {
 	}
 	if elapsed := time.Since(started); elapsed > 100*time.Millisecond {
 		t.Fatalf("queue overflow blocked for %s", elapsed)
+	}
+}
+
+func TestHubShutdownSendsGoingAwayToEverySession(t *testing.T) {
+	firstServer, firstClient := newWebSocketPair(t)
+	secondServer, secondClient := newWebSocketPair(t)
+	hub := NewHub()
+	hub.Add(7, newWritableTestSession(t, 7, firstServer))
+	hub.Add(8, newWritableTestSession(t, 8, secondServer))
+	if err := hub.Shutdown(context.Background()); err != nil {
+		t.Fatalf("shutdown hub: %v", err)
+	}
+	for index, clientConn := range []*websocket.Conn{firstClient, secondClient} {
+		_, _, err := clientConn.ReadMessage()
+		var closeErr *websocket.CloseError
+		if !errors.As(err, &closeErr) {
+			t.Fatalf("session %d expected websocket close error, got %v", index, err)
+		}
+		if closeErr.Code != websocket.CloseGoingAway {
+			t.Fatalf("session %d expected close code %d, got %d", index, websocket.CloseGoingAway, closeErr.Code)
+		}
+	}
+}
+
+func TestHubRejectsNewSessionsAfterShutdownStarts(t *testing.T) {
+	hub := NewHub()
+	if err := hub.Shutdown(context.Background()); err != nil {
+		t.Fatalf("shutdown empty hub: %v", err)
+	}
+	first, accepted := hub.Register(7, &Session{userID: 7})
+	if accepted || first {
+		t.Fatal("expected hub to reject sessions after shutdown starts")
+	}
+}
+
+func TestSessionShutdownStillClosesWhenContextIsCanceled(t *testing.T) {
+	serverConn, clientConn := newWebSocketPair(t)
+	defer clientConn.Close()
+	session := &Session{conn: serverConn}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	session.Shutdown(ctx)
+
+	select {
+	case <-session.done:
+	default:
+		t.Fatal("expected canceled shutdown context to still close the websocket")
 	}
 }
