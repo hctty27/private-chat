@@ -73,9 +73,7 @@
             :items="chatStore.messages"
             @range-change="scroll.onVirtualRangeChange"
           >
-            <template #default="{ item: message, index }"> 0"
-            class="message-list"
-          >
+            <template #default="{ item: message, index }">
             <div
               class="message-item"
               :data-index="index"

@@ -189,6 +189,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   scrollContainer?.removeEventListener('scroll', handleScroll)
+  window.removeEventListener('resize', syncViewport)
   containerObserver?.disconnect()
   rowObserver?.disconnect()
   rowElements.clear()

@@ -72,7 +72,7 @@ describe('MobileChat voice call isolation', () => {
     expect(mobileChatSource).not.toContain("mobileHistory.pushOverlay(contactId, 'call')")
     expect(mobileChatSource).not.toContain("state.overlay === 'call'")
     expect(mobileChatSource).toContain('viewportTop.value = vv ? Math.max(0, vv.pageTop) : 0')
-    expect(mobileChatSource).toContain('useChatScroll(listEl, uid)')
+    expect(mobileChatSource).toContain('useChatScroll(listEl, uid, virtualListRef)')
   })
 })
 
