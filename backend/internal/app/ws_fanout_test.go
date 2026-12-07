@@ -182,7 +182,6 @@ func TestHubRejectsNewSessionsAfterShutdownStarts(t *testing.T) {
 	}
 }
 
-
 func TestSessionShutdownStillClosesWhenContextIsCanceled(t *testing.T) {
 	serverConn, clientConn := newWebSocketPair(t)
 	defer clientConn.Close()
