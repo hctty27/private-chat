@@ -33,7 +33,7 @@ COPY --from=frontend-build /src/frontend/dist/ /usr/share/nginx/html/
 COPY frontend/nginx.conf /etc/nginx/conf.d/default.conf
 COPY docker/supervisord.conf /etc/supervisord.conf
 COPY docker/entrypoint.sh /usr/local/bin/private-chat-entrypoint
-RUN chmod 755 /usr/local/bin/private-chat-entrypoint \\\n    && nginx -t \\\n    && python3 -c 'import configparser; c=configparser.ConfigParser(); assert c.read("/etc/supervisord.conf"); assert c.has_section("supervisord"); assert c.has_section("program:backend"); assert c.has_section("program:nginx")'
+RUN chmod 755 /usr/local/bin/private-chat-entrypoint && nginx -t && python3 -c 'import configparser; c=configparser.ConfigParser(); assert c.read("/etc/supervisord.conf"); assert c.has_section("supervisord"); assert c.has_section("program:backend"); assert c.has_section("program:nginx")'
 EXPOSE 80 8080
 STOPSIGNAL SIGTERM
 ENTRYPOINT ["/sbin/tini","--","/usr/local/bin/private-chat-entrypoint"]
