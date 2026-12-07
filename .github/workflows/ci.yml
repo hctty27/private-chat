@@ -251,7 +251,9 @@ jobs:
           docker compose --profile voice config --quiet
           docker compose --profile voice --profile tools config --quiet
           docker buildx build --platform linux/amd64 --load --tag private-chat:ci .
-          docker run --rm --entrypoint /usr/bin/supervisord private-chat:ci -t -c /etc/supervisord.conf
+          docker run --rm --entrypoint nginx private-chat:ci -t
+          docker run --rm --entrypoint python3 private-chat:ci -c 'import configparser; c=configparser.ConfigParser(); assert c.read("/etc/supervisord.conf"); assert c.has_section("program:backend"); assert c.has_section("program:nginx")'
+          docker run --rm --entrypoint supervisord private-chat:ci --version
 
   frontend:
     runs-on: ubuntu-latest
