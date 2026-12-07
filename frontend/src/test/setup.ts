@@ -1,26 +1,48 @@
 import { afterEach } from 'vitest'
 
-// Node 26 exposes a process-level localStorage global that is disabled unless
-// --localstorage-file is supplied. Tests use jsdom's in-memory Storage instead.
+// Provide deterministic in-memory storage in every jsdom worker. Node 26 also
+// exposes a process-level localStorage global that requires --localstorage-file.
 if (typeof window !== 'undefined') {
-  const localStorage = window.localStorage
-  const sessionStorage = window.sessionStorage
-  Object.defineProperty(window, 'localStorage', {
-    configurable: true,
-    value: localStorage,
-  })
-  Object.defineProperty(window, 'sessionStorage', {
-    configurable: true,
-    value: sessionStorage,
-  })
-  Object.defineProperty(globalThis, 'localStorage', {
-    configurable: true,
-    value: localStorage,
-  })
-  Object.defineProperty(globalThis, 'sessionStorage', {
-    configurable: true,
-    value: sessionStorage,
-  })
+  class TestStorage implements Storage {
+    private readonly values = new Map<string, string>()
+
+    get length() {
+      return this.values.size
+    }
+
+    clear() {
+      this.values.clear()
+    }
+
+    getItem(key: string) {
+      return this.values.get(String(key)) ?? null
+    }
+
+    key(index: number) {
+      return Array.from(this.values.keys())[index] ?? null
+    }
+
+    removeItem(key: string) {
+      this.values.delete(String(key))
+    }
+
+    setItem(key: string, value: string) {
+      this.values.set(String(key), String(value))
+    }
+  }
+
+  const localStorage = new TestStorage()
+  const sessionStorage = new TestStorage()
+  for (const target of [window, globalThis]) {
+    Object.defineProperty(target, 'localStorage', {
+      configurable: true,
+      value: localStorage,
+    })
+    Object.defineProperty(target, 'sessionStorage', {
+      configurable: true,
+      value: sessionStorage,
+    })
+  }
 }
 
 if (typeof globalThis.PointerEvent === 'undefined') {
