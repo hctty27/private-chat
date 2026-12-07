@@ -150,7 +150,6 @@ func TestSessionSendQueueRejectsSlowClientWithoutBlocking(t *testing.T) {
 	}
 }
 
-
 func TestHubShutdownSendsGoingAwayToEverySession(t *testing.T) {
 	firstServer, firstClient := newWebSocketPair(t)
 	secondServer, secondClient := newWebSocketPair(t)
