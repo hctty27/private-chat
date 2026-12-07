@@ -106,7 +106,18 @@ R2 Presigned URL 是临时 bearer credential。Bucket 应保持私有，不要�
 - 上传调度使用 2 个容量单位：小文件占 1 个单位，最多同时 2 个；超过 100 MiB 的大文件占满 2 个单位，避免和其他文件竞争带宽，其内部仍使用 3 路 multipart 并发。
 - Multipart 完成后仍走原有 `/complete` 校验：服务端核对 R2 实际大小并检测文件 MIME，确认成功后才允许发送附件消息。
 
-5. 构建并启动：
+5. 拉取 GHCR 统一镜像并启动：
+
+```bash
+docker compose pull
+docker compose up -d --no-build
+```
+
+GitHub Actions 会在 `master` 分支的 CI 全部通过后自动构建并发布统一镜像 `ghcr.io/hctty27/private-chat`，同时生成 `latest`、`master` 和 `sha-<commit>` 标签；推送 `v*` 版本标签时也会发布对应版本标签。前端、后端和数据库迁移三个服务复用同一个镜像，通过不同启动命令运行。
+
+首次发布后，GHCR Package 默认是私有的。如果希望服务器无需登录即可拉取，请在 GitHub 的 `Packages` 中打开 `private-chat`，进入 `Package settings`，将可见性改为 `Public`；公开后任何人都可以匿名拉取。如果保持私有，请先在服务器执行 `docker login ghcr.io`。
+
+需要从当前源码本地构建时，仍可执行：
 
 ```bash
 docker compose up -d --build
@@ -233,6 +244,8 @@ npm run dev
 
 ```text
 private-chat/
+├── Dockerfile                   # Go + Vue + Nginx 统一多阶段镜像
+├── .dockerignore
 ├── backend/
 │   ├── cmd/privatechat/main.go
 │   ├── internal/
@@ -243,11 +256,9 @@ private-chat/
 │   │   │   └── sql/
 │   │   ├── model/
 │   │   └── platform/db/
-│   └── Dockerfile
 ├── frontend/
 │   ├── src/
 │   ├── nginx.conf
-│   └── Dockerfile
 ├── migrations/                 # 旧版显式 migration / smoke-test 兼容文件
 ├── compose.yml
 ├── init.sql
@@ -357,6 +368,7 @@ WebSocket 默认只允许同源连接。额外跨域来源通过 `WS_ALLOWED_ORI
 
 参考 `.env.example`：
 
+- `PRIVATE_CHAT_IMAGE` - 可选的统一镜像地址/标签，默认 `ghcr.io/hctty27/private-chat:latest`
 - `TIME_ZONE` - Go 应用及 PostgreSQL 连接使用的时区
 - `JWT_SECRET` - JWT 签名密钥，必填且至少 32 字符
 - `JWT_EXPIRATION` - 登录有效期
@@ -402,7 +414,8 @@ CI 还会：
 - 第二次执行 migration 验证幂等性；
 - 用当前 `init.sql` 创建另一套数据库并验证可安全接管；
 - smoke-test down migration；
-- 执行 `docker compose config --quiet` 校验部署配置。
+- 执行 `docker compose config --quiet` 校验部署配置；
+- 构建统一镜像，验证 `linux/amd64` Docker 构建。
 
 ## 许可证
 

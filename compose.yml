@@ -1,17 +1,33 @@
+x-app-build: &app-build
+  context: .
+  dockerfile: Dockerfile
+
+x-app-image: &app-image "${PRIVATE_CHAT_IMAGE:-ghcr.io/hctty27/private-chat:latest}"
+
 services:
-  # 前端容器：Nginx + Vue静态文件
+  # 前端容器：统一镜像中的 Nginx + Vue 静态文件
   frontend:
-    build: ./frontend
+    build: *app-build
+    image: *app-image
+    entrypoint: ["/docker-entrypoint.sh"]
+    command: ["nginx", "-g", "daemon off;"]
     container_name: private-chat-frontend
     restart: unless-stopped
     environment:
       - TZ=${TZ:-Asia/Shanghai}
     networks:
       - my-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
 
   # 一次性数据库迁移：只连接 PostgreSQL，成功退出后 backend 才启动。
   migrate:
-    build: ./backend
+    build: *app-build
+    image: *app-image
     container_name: private-chat-migrate
     command: ["migrate"]
     restart: "no"
@@ -29,7 +45,8 @@ services:
 
   # Go 后端
   backend:
-    build: ./backend
+    build: *app-build
+    image: *app-image
     container_name: private-chat-backend
     restart: unless-stopped
     depends_on:
