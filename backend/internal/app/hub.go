@@ -109,18 +109,25 @@ func (s *Session) writePump(period time.Duration) {
 	}
 }
 
-func (s *Session) Shutdown() {
+func (s *Session) Shutdown(ctx context.Context) {
 	s.ensureChannels()
 	select {
 	case <-s.done:
 		return
 	default:
 	}
-	if s.conn != nil {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if ctx.Err() == nil && s.conn != nil {
+		deadline := time.Now().Add(sessionWriteWait)
+		if contextDeadline, ok := ctx.Deadline(); ok && contextDeadline.Before(deadline) {
+			deadline = contextDeadline
+		}
 		_ = s.conn.WriteControl(
 			websocket.CloseMessage,
 			websocket.FormatCloseMessage(websocket.CloseGoingAway, "server shutting down"),
-			time.Now().Add(sessionWriteWait),
+			deadline,
 		)
 	}
 	s.Close()
@@ -215,7 +222,6 @@ func (h *Hub) Snapshot() []*Session {
 	return result
 }
 
-
 func (h *Hub) Shutdown(ctx context.Context) error {
 	h.mu.Lock()
 	h.closed = true
@@ -227,7 +233,7 @@ func (h *Hub) Shutdown(ctx context.Context) error {
 	}
 	h.mu.Unlock()
 	for _, session := range sessions {
-		session.Shutdown()
+		session.Shutdown(ctx)
 	}
 	for _, session := range sessions {
 		if session.readDone == nil {

@@ -164,7 +164,9 @@ func (s *Session) readLoop() {
 func (a *App) registerSession(session *Session) {
 	first, accepted := a.hub.Register(session.userID, session)
 	if !accepted {
-		session.Shutdown()
+		ctx, cancel := context.WithTimeout(context.Background(), websocketShutdownTimeout)
+		defer cancel()
+		session.Shutdown(ctx)
 		return
 	}
 	if !first {

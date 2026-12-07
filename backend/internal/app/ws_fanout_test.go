@@ -182,3 +182,20 @@ func TestHubRejectsNewSessionsAfterShutdownStarts(t *testing.T) {
 		t.Fatal("expected hub to reject sessions after shutdown starts")
 	}
 }
+
+
+func TestSessionShutdownStillClosesWhenContextIsCanceled(t *testing.T) {
+	serverConn, clientConn := newWebSocketPair(t)
+	defer clientConn.Close()
+	session := &Session{conn: serverConn}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	session.Shutdown(ctx)
+
+	select {
+	case <-session.done:
+	default:
+		t.Fatal("expected canceled shutdown context to still close the websocket")
+	}
+}
