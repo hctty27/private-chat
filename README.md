@@ -29,6 +29,7 @@
 |------|------|
 | 后端 | Go 1.27+ + Gin + GORM + JWT + WebSocket |
 | 前端 | Vue 3 + TypeScript + Pinia + Element Plus + Tailwind CSS 4 |
+| 前端构建 | Node.js 26 LTS + npm |
 | 数据库 | PostgreSQL + Redis |
 | 数据库迁移 | golang-migrate（内嵌版本化 SQL） |
 | 文件存储 | Cloudflare R2（S3 兼容） |

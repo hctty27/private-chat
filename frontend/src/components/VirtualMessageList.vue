@@ -216,6 +216,7 @@ defineExpose({ scrollToIndex, refresh })
 <style scoped>
 .virtual-message-list {
   display: flex;
+  flex: 0 0 auto;
   flex-direction: column;
   width: 100%;
 }
