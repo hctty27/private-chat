@@ -25,12 +25,15 @@ COPY frontend/ ./
 RUN npm run build:prod
 
 FROM nginx:alpine AS runtime
-RUN apk add --no-cache ca-certificates tzdata
+RUN apk add --no-cache ca-certificates tzdata supervisor
 WORKDIR /app
 COPY --from=backend-build /out/private-chat-backend /app/private-chat-backend
 COPY --from=backend-build /out/data/ /app/data/
 COPY --from=frontend-build /src/frontend/dist/ /usr/share/nginx/html/
 COPY frontend/nginx.conf /etc/nginx/conf.d/default.conf
+COPY docker/supervisord.conf /etc/supervisord.conf
+COPY docker/entrypoint.sh /usr/local/bin/private-chat-entrypoint
+RUN chmod 755 /usr/local/bin/private-chat-entrypoint && supervisord -t -c /etc/supervisord.conf
 EXPOSE 80 8080
 STOPSIGNAL SIGTERM
-ENTRYPOINT ["/app/private-chat-backend"]
+ENTRYPOINT ["/usr/local/bin/private-chat-entrypoint"]

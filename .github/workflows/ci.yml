@@ -247,8 +247,11 @@ jobs:
       - name: Validate Compose configuration
         run: |
           docker compose config --quiet
+          docker compose --profile tools config --quiet
           docker compose --profile voice config --quiet
+          docker compose --profile voice --profile tools config --quiet
           docker buildx build --platform linux/amd64 --load --tag private-chat:ci .
+          docker run --rm --entrypoint /usr/bin/supervisord private-chat:ci -t -c /etc/supervisord.conf
 
   frontend:
     runs-on: ubuntu-latest

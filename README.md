@@ -13,7 +13,8 @@
 - **语音通话** - 1 对 1 WebRTC 语音通话，复用现有 WebSocket 做信令，P2P 优先并默认使用 Cloudflare Realtime TURN 兜底（可切换自托管 Coturn）
 - **文件分享** - 支持图片、视频、文件后台直传 Cloudflare R2；图片最大 50 MiB，视频/普通文件最大 500 MiB
 - **文件会话授权** - 上传文件绑定发送者和会话，确认真实对象后才允许发送或访问
-- **自动数据库迁移** - Docker Compose 部署时先执行未应用的版本化 PostgreSQL migration，成功后才启动后端
+- **单容器运行** - Nginx、Vue 静态资源和 Go API 在同一个 `private-chat` 容器内运行；Supervisor 管理两个前台进程
+- **自动数据库迁移** - 通过一次性 migration 任务执行版本化 PostgreSQL migration，成功后再启动/更新应用容器
 - **已读状态** - 消息已读/未读实时反馈
 - **表情支持** - 内置 Emoji 表情选择器
 - **单点登录** - 新设备登录自动踢掉旧连接
@@ -31,7 +32,7 @@
 | 数据库 | PostgreSQL + Redis |
 | 数据库迁移 | golang-migrate（内嵌版本化 SQL） |
 | 文件存储 | Cloudflare R2（S3 兼容） |
-| 部署 | Docker Compose + Nginx |
+| 部署 | Docker Compose + Nginx + Supervisor |
 
 ## 快速开始
 
@@ -110,25 +111,28 @@ R2 Presigned URL 是临时 bearer credential。Bucket 应保持私有，不要�
 
 ```bash
 docker compose pull
+docker compose run --rm migrate
 docker compose up -d --no-build
 ```
 
-GitHub Actions 会在 `master` 分支的 CI 全部通过后自动构建并发布统一镜像 `ghcr.io/hctty27/private-chat`，同时生成 `latest`、`master` 和 `sha-<commit>` 标签；推送 `v*` 版本标签时也会发布对应版本标签。前端、后端和数据库迁移三个服务复用同一个镜像，通过不同启动命令运行。
+GitHub Actions 会在 `master` 分支的 CI 全部通过后自动构建并发布统一镜像 `ghcr.io/hctty27/private-chat`，同时生成 `latest`、`master` 和 `sha-<commit>` 标签；推送 `v*` 版本标签时也会发布对应版本标签。Nginx 和 Go 后端在同一个名为 `private-chat` 的应用容器中运行。数据库迁移通过 `docker compose run --rm migrate` 启动一次性任务，成功后自动删除任务容器。
 
 首次发布后，GHCR Package 默认是私有的。如果希望服务器无需登录即可拉取，请在 GitHub 的 `Packages` 中打开 `private-chat`，进入 `Package settings`，将可见性改为 `Public`；公开后任何人都可以匿名拉取。如果保持私有，请先在服务器执行 `docker login ghcr.io`。
 
-需要从当前源码本地构建时，仍可执行：
+需要从当前源码本地构建时，执行：
 
 ```bash
-docker compose up -d --build
+docker compose build
+docker compose run --rm migrate
+docker compose up -d --no-build
 ```
 
-Compose 会先运行一次性的 `migrate` 服务。它只连接 PostgreSQL，并使用 `schema_migrations` 记录已经应用的版本：
+数据库迁移是一个独立的一次性任务，只连接 PostgreSQL，并使用 `schema_migrations` 记录已经应用的版本；它位于 `tools` profile，不会被默认的 `docker compose up` 自动启动：
 
 ```text
-migrate
+migrate（一次性任务，成功后自动删除）
   └─ 成功退出
-       └─ backend 启动
+       └─ private-chat（Nginx + Go）启动
 ```
 
 如果没有新 migration，`migrate` 会正常退出；如果 migration SQL、数据库连接或 migration 状态发生错误，`migrate` 会非零退出，`backend` 不会在不兼容的数据库结构上启动。
@@ -184,6 +188,7 @@ WEBRTC_TURN_MAX_PORT=49200
 ```
 
 ```bash
+docker compose run --rm migrate
 docker compose --profile voice up -d --build
 ```
 
@@ -244,8 +249,11 @@ npm run dev
 
 ```text
 private-chat/
-├── Dockerfile                   # Go + Vue + Nginx 统一多阶段镜像
+├── Dockerfile                   # Go + Vue + Nginx 单容器多阶段镜像
 ├── .dockerignore
+├── docker/
+│   ├── entrypoint.sh
+│   └── supervisord.conf
 ├── backend/
 │   ├── cmd/privatechat/main.go
 │   ├── internal/
@@ -369,6 +377,7 @@ WebSocket 默认只允许同源连接。额外跨域来源通过 `WS_ALLOWED_ORI
 参考 `.env.example`：
 
 - `PRIVATE_CHAT_IMAGE` - 可选的统一镜像地址/标签，默认 `ghcr.io/hctty27/private-chat:latest`
+- `LISTEN_ADDR` - Go API 监听地址；单容器默认 `:8080`，Nginx 通过 `127.0.0.1:8080` 反向代理
 - `TIME_ZONE` - Go 应用及 PostgreSQL 连接使用的时区
 - `JWT_SECRET` - JWT 签名密钥，必填且至少 32 字符
 - `JWT_EXPIRATION` - 登录有效期
@@ -414,8 +423,9 @@ CI 还会：
 - 第二次执行 migration 验证幂等性；
 - 用当前 `init.sql` 创建另一套数据库并验证可安全接管；
 - smoke-test down migration；
-- 执行 `docker compose config --quiet` 校验部署配置；
-- 构建统一镜像，验证 `linux/amd64` Docker 构建。
+- 执行默认、`tools`、`voice` Compose profile 配置校验；
+- 构建统一镜像，验证 `linux/amd64` Docker 构建；
+- 校验 Supervisor 配置并验证 Nginx 将 API/WebSocket 代理到容器内的 Go 进程。
 
 ## 许可证
 

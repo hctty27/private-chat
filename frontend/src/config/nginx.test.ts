@@ -5,6 +5,10 @@ import { describe, expect, it } from 'vitest'
 const nginxSource = readFileSync(resolve(process.cwd(), 'nginx.conf'), 'utf8')
 
 describe('frontend nginx production policy', () => {
+  it('proxies API and WebSocket traffic to the Go process in the same container', () => {
+    expect(nginxSource.match(/proxy_pass http:\/\/127\.0\.0\.1:8080;/g)).toHaveLength(2)
+  })
+
   it('keeps SPA HTML fresh while caching hashed assets immutably for a year', () => {
     expect(nginxSource).toMatch(/location = \/index\.html\s*\{[^}]*expires -1;/s)
     expect(nginxSource).toMatch(/location \/assets\/\s*\{[^}]*expires 1y;[^}]*Cache-Control "public, immutable";/s)
