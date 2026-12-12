@@ -12,7 +12,7 @@
       />
     </div>
 
-    <div v-else class="chat-page" :style="chatPageStyle">
+    <div v-else class="chat-page" :class="{ 'keyboard-open': keyboardOpen }" :style="chatPageStyle">
       <div class="chat-head">
         <button class="back tap-target" type="button" aria-label="返回消息列表" @click="requestBack">‹</button>
         <div class="ch-info">
@@ -259,6 +259,7 @@ import { formatChatTime as fmtChatTime, formatFileSize as fmtSize } from '../uti
 import { formatContactPresence } from '../utils/availability'
 import { getMessageActions, type MessageAction } from '../utils/messageActions'
 import { isIOSDevice } from '../utils/platform'
+import { updateMobileKeyboardState, type MobileKeyboardState } from '../utils/mobileViewport'
 import ContactList from '../components/ContactList.vue'
 import MediaPreview from '../components/MediaPreview.vue'
 import MediaMessageCard from '../components/MediaMessageCard.vue'
@@ -294,6 +295,7 @@ const inputBarEl = ref<HTMLElement | null>(null)
 const fileEl = ref<HTMLInputElement | null>(null)
 const emojiOpen = ref(false)
 const inputFocused = ref(false)
+const keyboardOpen = ref(false)
 const viewportHeight = ref(0)
 const viewportTop = ref(0)
 const composerHeight = ref(70)
@@ -358,6 +360,7 @@ const chatPageStyle = computed(() => {
 })
 
 let vvHandler: (() => void) | null = null
+let keyboardState: MobileKeyboardState | undefined
 let composerResizeObserver: ResizeObserver | null = null
 let unsubscribeHistory: (() => void) | null = null
 let pinnedEndFrame: number | null = null
@@ -427,9 +430,11 @@ onUnmounted(() => {
   drafts.clearAll()
   composerResizeObserver?.disconnect()
   composerResizeObserver = null
-  if (vvHandler && window.visualViewport) {
-    window.visualViewport.removeEventListener('resize', vvHandler)
-    window.visualViewport.removeEventListener('scroll', vvHandler)
+  if (vvHandler) {
+    window.removeEventListener('resize', vvHandler)
+    window.visualViewport?.removeEventListener('resize', vvHandler)
+    window.visualViewport?.removeEventListener('scroll', vvHandler)
+    vvHandler = null
   }
   cancelPinnedEndSync()
   stopCallBeforeLogout()
@@ -462,6 +467,14 @@ function schedulePinnedEndSync() {
 function updateViewport() {
   const vv = window.visualViewport
   const nextHeight = vv?.height || window.innerHeight
+  keyboardState = updateMobileKeyboardState(keyboardState, {
+    layoutHeight: window.innerHeight,
+    visualHeight: nextHeight,
+    width: window.innerWidth,
+    scale: vv?.scale ?? 1,
+    inputFocused: inputFocused.value,
+  })
+  keyboardOpen.value = keyboardState.keyboardOpen
   const heightChanged = Math.abs(nextHeight - viewportHeight.value) > 0.5
   viewportHeight.value = nextHeight
   viewportTop.value = vv ? Math.max(0, vv.pageTop) : 0
@@ -470,10 +483,11 @@ function updateViewport() {
 
 function installViewportHandler() {
   updateViewport()
-  if (!window.visualViewport || vvHandler) return
+  if (vvHandler) return
   vvHandler = updateViewport
-  window.visualViewport.addEventListener('resize', vvHandler)
-  window.visualViewport.addEventListener('scroll', vvHandler)
+  window.addEventListener('resize', vvHandler)
+  window.visualViewport?.addEventListener('resize', vvHandler)
+  window.visualViewport?.addEventListener('scroll', vvHandler)
 }
 
 function requestBack() {
@@ -866,8 +880,10 @@ body.mobile-chat-viewport #app {
   padding: 0;
   width: 100%;
   height: 100%;
+  min-height: 0;
   overflow: hidden;
 }
+body.mobile-chat-viewport .mobile-root { height: 100% !important; min-height: 0; }
 html.mobile-chat-viewport { -webkit-text-size-adjust: 100%; }
 body.mobile-chat-viewport { position: fixed; inset: 0; }
 </style>
@@ -922,6 +938,7 @@ body.mobile-chat-viewport { position: fixed; inset: 0; }
 .emoji-list button { width: 100%; min-width: 44px; min-height: 44px; aspect-ratio: 1; font-size: 25px; background: none; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; -webkit-tap-highlight-color: transparent; border-radius: 12px; touch-action: manipulation; }
 .emoji-list button:active { background: #e9e9ee; }
 .input-bar { background: rgba(250,250,250,0.98); border-top: 1px solid rgba(0,0,0,0.08); flex-shrink: 0; padding-bottom: env(safe-area-inset-bottom); transition: transform 0.16s ease; }
+.chat-page.keyboard-open .input-bar { padding-bottom: 0; }
 .prog { padding: 0 16px; height: 3px; }
 .prog-fill { height: 100%; background: #07c160; transition: width 0.2s; }
 .input-row { display: flex; align-items: flex-end; gap: 6px; padding: 7px 10px; }
