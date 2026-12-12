@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { updateMobileKeyboardState, type MobileViewportSample } from '../utils/mobileViewport'
 
 const mainCssSource = readFileSync(resolve(process.cwd(), 'src/assets/main.css'), 'utf8')
 const mobileChatSource = readFileSync(resolve(process.cwd(), 'src/views/MobileChat.vue'), 'utf8')
@@ -118,5 +119,61 @@ describe('MobileChat iOS visual polish', () => {
     expect(mobileChatSource).toMatch(/\.bubble\s*\{[^}]*max-width:\s*78%[^}]*border-radius:\s*18px/s)
     expect(mobileChatSource).toContain('grid-template-columns: repeat(auto-fill, minmax(44px, 1fr))')
     expect(mobileChatSource).toContain('36dvh')
+  })
+})
+
+describe('MobileChat cross-browser keyboard viewport', () => {
+  const closed: MobileViewportSample = {
+    layoutHeight: 760, visualHeight: 760, width: 390, scale: 1, inputFocused: false,
+  }
+  const baseline = updateMobileKeyboardState(undefined, closed)
+
+  it('detects visual-only and layout-resizing keyboards', () => {
+    expect(updateMobileKeyboardState(baseline, {
+      ...closed, visualHeight: 460, inputFocused: true,
+    }).keyboardOpen).toBe(true)
+    expect(updateMobileKeyboardState(baseline, {
+      ...closed, layoutHeight: 460, visualHeight: 460, inputFocused: true,
+    }).keyboardOpen).toBe(true)
+  })
+
+  it('retains keyboard state through blur until the viewport recovers', () => {
+    const open = updateMobileKeyboardState(baseline, {
+      ...closed, layoutHeight: 460, visualHeight: 460, inputFocused: true,
+    })
+    const closing = updateMobileKeyboardState(open, {
+      ...closed, layoutHeight: 460, visualHeight: 460,
+    })
+    expect(closing.keyboardOpen).toBe(true)
+    expect(updateMobileKeyboardState(closing, closed).keyboardOpen).toBe(false)
+  })
+
+  it('restores the safe area when Android Back hides the keyboard without blur', () => {
+    const open = updateMobileKeyboardState(baseline, {
+      ...closed, visualHeight: 460, inputFocused: true,
+    })
+    expect(updateMobileKeyboardState(open, { ...closed, inputFocused: true }).keyboardOpen).toBe(false)
+  })
+
+  it('does not mistake focus alone, toolbar changes, zoom or rotation for a keyboard', () => {
+    expect(updateMobileKeyboardState(baseline, { ...closed, inputFocused: true }).keyboardOpen).toBe(false)
+    expect(updateMobileKeyboardState(baseline, {
+      ...closed, layoutHeight: 710, visualHeight: 710, inputFocused: true,
+    }).keyboardOpen).toBe(false)
+    expect(updateMobileKeyboardState(baseline, {
+      ...closed, visualHeight: 380, scale: 2, inputFocused: true,
+    }).keyboardOpen).toBe(false)
+    expect(updateMobileKeyboardState(baseline, {
+      ...closed, width: 760, layoutHeight: 390, visualHeight: 390, inputFocused: true,
+    }).keyboardOpen).toBe(false)
+  })
+
+  it('only removes the composer safe area while the keyboard is open and listens for layout resize', () => {
+    expect(mobileChatSource).toContain("window.addEventListener('resize', vvHandler)")
+    expect(mobileChatSource).toContain("window.removeEventListener('resize', vvHandler)")
+    expect(mobileChatSource).toContain('padding-bottom: env(safe-area-inset-bottom)')
+    expect(mobileChatSource).toContain('.chat-page.keyboard-open .input-bar { padding-bottom: 0; }')
+    const indexHtml = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8')
+    expect(indexHtml).toContain('interactive-widget=resizes-content')
   })
 })
