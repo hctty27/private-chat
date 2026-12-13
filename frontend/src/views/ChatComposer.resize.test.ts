@@ -20,3 +20,21 @@ describe('chat composer textarea resizing', () => {
     expect(mobileChatSource).not.toContain('const borderHeight = inputEl.value.offsetHeight - inputEl.value.clientHeight')
   })
 })
+
+
+describe('mobile send button focus', () => {
+  it('prevents pointer and mouse focus transfer before the normal send click', () => {
+    expect(mobileChatSource).toMatch(/<button\s+class="sbtn tap-target"[\s\S]*?@pointerdown="preserveInputFocus"[\s\S]*?@mousedown="preserveInputFocus"[\s\S]*?@click="send"/)
+    expect(mobileChatSource).toContain('event.button === 0 && input && document.activeElement === input')
+    expect(mobileChatSource).toMatch(/function preserveInputFocus\(event: MouseEvent\) \{[\s\S]*?event\.preventDefault\(\)/)
+  })
+
+  it('preserves Enter to send and intentional blur without refocusing on send', () => {
+    expect(mobileChatSource).toContain('@keydown.enter.exact.prevent="send"')
+    expect(mobileChatSource).toContain('@click="collapseInput"')
+    expect(mobileChatSource).toMatch(/function collapseInput\(\) \{[\s\S]*?inputEl\.value\?\.blur\(\)/)
+    const sendSource = composerSource.split('async function send() {')[1]?.split('\n  return {')[0]
+    expect(sendSource).toBeDefined()
+    expect(sendSource).not.toMatch(/\.focus\(|\.blur\(/)
+  })
+})
