@@ -190,7 +190,15 @@
             @focus="onFocus"
             @blur="onBlur"
           />
-          <button class="sbtn tap-target" :class="{ ready: text.trim() }" type="button" :disabled="!text.trim()" @click="send">发送</button>
+          <button
+            class="sbtn tap-target"
+            :class="{ ready: text.trim() }"
+            type="button"
+            :disabled="!text.trim()"
+            @pointerdown="preserveInputFocus"
+            @mousedown="preserveInputFocus"
+            @click="send"
+          >发送</button>
         </div>
       </div>
 
@@ -642,6 +650,15 @@ function closeOverlay(kind: MobileOverlayKind) {
   if (kind === 'media') previewVisible.value = false
   if (kind === 'emoji') emojiOpen.value = false
   if (kind === 'attachment') attachmentComposer.cancel()
+}
+
+// Keep the native keyboard open by preventing focus transfer before click.
+// Do not refocus after send: a closed keyboard should remain closed.
+function preserveInputFocus(event: MouseEvent) {
+  const input = inputEl.value
+  if (event.button === 0 && input && document.activeElement === input) {
+    event.preventDefault()
+  }
 }
 
 function onFocus() {
