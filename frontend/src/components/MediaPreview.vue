@@ -86,6 +86,7 @@ let gesture: { transform: ImageTransform; center: ImagePoint; distance: number }
 let tapStart: { point: ImagePoint; background: boolean } | null = null
 let lastTap: { point: ImagePoint; time: number } | null = null
 let moved = false
+let previousBodyOverflow: string | undefined
 
 function geometry() {
   const stage = imageStage.value
@@ -245,6 +246,12 @@ function onImageError() {
   imageError.value = true
 }
 
+function restoreBodyOverflow() {
+  if (previousBodyOverflow === undefined) return
+  document.body.style.overflow = previousBodyOverflow
+  previousBodyOverflow = undefined
+}
+
 function onKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape') close()
 }
@@ -255,11 +262,12 @@ watch(() => props.visible, (v) => {
   if (v) {
     document.addEventListener('keydown', onKeydown)
     window.addEventListener('resize', onResize)
+    if (previousBodyOverflow === undefined) previousBodyOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
   } else {
     document.removeEventListener('keydown', onKeydown)
     window.removeEventListener('resize', onResize)
-    document.body.style.overflow = ''
+    restoreBodyOverflow()
     videoEl.value?.pause()
   }
 }, { immediate: true })
@@ -268,7 +276,7 @@ onUnmounted(() => {
   clearGestures()
   window.removeEventListener('resize', onResize)
   document.removeEventListener('keydown', onKeydown)
-  document.body.style.overflow = ''
+  restoreBodyOverflow()
   videoEl.value?.pause()
 })
 </script>
