@@ -1,5 +1,11 @@
 import { useUserStore } from '../stores/user'
 
+let redirectToCover: (() => Promise<unknown>) | undefined
+
+export function installSessionRedirect(redirect: () => Promise<unknown>) {
+  redirectToCover = redirect
+}
+
 function setLoginNotice(message: string) {
   if (typeof window === 'undefined') return
   try {
@@ -17,6 +23,10 @@ export function forceLogout(message = '登录已过期，请重新进入') {
   if (typeof window === 'undefined') return
   setLoginNotice(message)
   if (window.location.pathname !== '/') {
-    window.location.replace('/')
+    if (redirectToCover) {
+      void redirectToCover().catch(() => window.location.replace('/'))
+    } else {
+      window.location.replace('/')
+    }
   }
 }
