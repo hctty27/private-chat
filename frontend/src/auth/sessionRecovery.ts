@@ -7,19 +7,21 @@ let cleanupRecovery: (() => void) | null = null
 
 function shouldVerifyCurrentSession() {
   if (typeof window === 'undefined') return false
-  if (useUserStore().isLoggedIn()) return true
-  return window.location.pathname === '/chat' || window.location.pathname === '/m/chat'
+  // Initial protected-route entry is verified by the router guard.
+  return useUserStore().isLoggedIn()
 }
 
 export function verifyCurrentSession(): Promise<void> {
   if (!shouldVerifyCurrentSession()) return Promise.resolve()
   if (inFlightCheck) return inFlightCheck
 
-  inFlightCheck = checkSession()
+  const userStore = useUserStore()
+  const checkedUserId = userStore.userId
+  inFlightCheck = Promise.resolve().then(() => checkSession())
     .then((res) => {
-      if (res.data.code !== 200) return
+      if (res.data.code !== 200 || !userStore.isLoggedIn() || userStore.userId !== checkedUserId) return
       const { userId, nickname } = res.data.data
-      useUserStore().login(userId, nickname)
+      if (userId === checkedUserId) userStore.login(userId, nickname)
     })
     .catch(() => undefined)
     .finally(() => {
