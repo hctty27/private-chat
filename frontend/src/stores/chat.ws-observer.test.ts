@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { getMessages } from '../api'
+import { checkSession, getMessages } from '../api'
+import { verifyCurrentSession } from '../auth/sessionRecovery'
 import { useChatStore } from './chat'
 import { useUserStore } from './user'
 import type { Contact, Message, WsServerMessage } from '../types'
 
 vi.mock('../api', () => ({
+  checkSession: vi.fn(),
   getContacts: vi.fn(),
   getMessages: vi.fn(),
   uploadFile: vi.fn(),
@@ -167,5 +169,22 @@ describe('chat websocket observers', () => {
     expect(seen).toHaveLength(1)
 
     store.clearState()
+  })
+  it('checks the session immediately when the visible socket disconnects', async () => {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+    vi.mocked(checkSession).mockResolvedValueOnce({
+      data: { code: 200, data: { userId: 99, nickname: 'Me' } },
+    } as any)
+    const store = useChatStore()
+    try {
+      store.connectWs()
+      FakeWebSocket.instances[0].onclose?.({} as CloseEvent)
+      await verifyCurrentSession()
+      expect(checkSession).toHaveBeenCalledTimes(1)
+      expect(useUserStore().isLoggedIn()).toBe(true)
+    } finally {
+      store.clearState()
+      visibility.mockRestore()
+    }
   })
 })

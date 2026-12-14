@@ -3,6 +3,7 @@ import { ref, computed } from 'vue'
 import type { Contact, LocalMessageStatus, Message, MessageLoadState, WsClientChat, WsClientMessage, WsServerMessage } from '../types'
 import { getContacts, getMessages, uploadFile } from '../api'
 import { forceLogout } from '../auth/session'
+import { verifyCurrentSession } from '../auth/sessionRecovery'
 import { useUserStore } from './user'
 import { belongsToConversation, chatPayloadFromMessage, createClientMsgId, createLocalMessage } from '../utils/chatLocal'
 import { getAttachmentRecipientId } from '../utils/attachmentRecipient'
@@ -827,6 +828,9 @@ export const useChatStore = defineStore('chat', () => {
       clearState()
       forceLogout()
       return
+    }
+    if (reconnectAttempts === 0 && document.visibilityState === 'visible') {
+      void verifyCurrentSession()
     }
     const delay = Math.min(3000 * Math.pow(2, reconnectAttempts), 30000)
     reconnectAttempts++

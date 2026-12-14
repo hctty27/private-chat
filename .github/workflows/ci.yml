@@ -290,6 +290,8 @@ jobs:
         run: |
           npm run test -- \
             src/api/imageUpload.test.ts \
+            src/api/authInvalidation.test.ts \
+            src/auth/sessionRecovery.test.ts \
             src/composables/useAttachmentIngress.test.ts \
             src/utils/uploadQueue.test.ts \
             src/stores/chat.test.ts \
