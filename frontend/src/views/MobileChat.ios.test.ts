@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { getChatViewport, updateMobileKeyboardState, type MobileViewportSample } from '../utils/mobileViewport'
+import { updateMobileKeyboardState, type MobileViewportSample } from '../utils/mobileViewport'
 
 const mainCssSource = readFileSync(resolve(process.cwd(), 'src/assets/main.css'), 'utf8')
 const mobileChatSource = readFileSync(resolve(process.cwd(), 'src/views/MobileChat.vue'), 'utf8')
@@ -28,10 +28,10 @@ describe('MobileChat iOS viewport layout', () => {
     expect(mainCssSource).toContain('env(safe-area-inset-right)')
   })
 
-  it('anchors the chat box to the rendered root and visual viewport', () => {
+  it('uses the full visual viewport page offset when iOS pans for the keyboard', () => {
     expect(mobileChatSource).toContain('const viewportTop = ref(0)')
-    expect(mobileChatSource).toContain('mobileRoot.value?.getBoundingClientRect().top')
-    expect(mobileChatSource).not.toContain('vv.pageTop')
+    expect(mobileChatSource).toContain('viewportTop.value = vv ? Math.max(0, vv.pageTop) : 0')
+    expect(mobileChatSource).not.toContain('vv.pageTop - window.scrollY')
     expect(mobileChatSource).toContain('style.transform = `translateY(${viewportTop.value}px)`')
   })
 
@@ -72,7 +72,7 @@ describe('MobileChat voice call isolation', () => {
     expect(mobileChatSource).toContain('<VoiceCallOverlay')
     expect(mobileChatSource).not.toContain("mobileHistory.pushOverlay(contactId, 'call')")
     expect(mobileChatSource).not.toContain("state.overlay === 'call'")
-    expect(mobileChatSource).toContain('viewportTop.value = nextTop')
+    expect(mobileChatSource).toContain('viewportTop.value = vv ? Math.max(0, vv.pageTop) : 0')
     expect(mobileChatSource).toContain('useChatScroll(listEl, uid, virtualListRef)')
   })
 })
@@ -119,25 +119,6 @@ describe('MobileChat iOS visual polish', () => {
     expect(mobileChatSource).toMatch(/\.bubble\s*\{[^}]*max-width:\s*78%[^}]*border-radius:\s*18px/s)
     expect(mobileChatSource).toContain('grid-template-columns: repeat(auto-fill, minmax(44px, 1fr))')
     expect(mobileChatSource).toContain('36dvh')
-  })
-})
-
-describe('MobileChat visual viewport positioning', () => {
-  it.each([
-    { offsetTop: 0, rootTop: -88, height: 458 },
-    { offsetTop: 110, rootTop: 24, height: 432 },
-    { offsetTop: 45, rootTop: 62, height: 463 },
-    { offsetTop: 0, rootTop: 0, height: 760 },
-  ])('keeps the composer at the visible bottom: %j', ({ offsetTop, rootTop, height }) => {
-    const viewport = { height, offsetTop, pageTop: offsetTop + 92 }
-    const box = getChatViewport(viewport, 810, rootTop)
-    expect(rootTop + box.top).toBe(offsetTop)
-    expect(rootTop + box.top + box.height).toBe(offsetTop + height)
-  })
-
-  it('uses normal layout if VisualViewport is missing or temporarily empty', () => {
-    expect(getChatViewport(undefined, 759, -30)).toEqual({ height: 759, top: 0 })
-    expect(getChatViewport({ height: 0, offsetTop: 112 }, 759, -30)).toEqual({ height: 759, top: 0 })
   })
 })
 
@@ -192,7 +173,12 @@ describe('MobileChat cross-browser keyboard viewport', () => {
     expect(mobileChatSource).toContain("window.removeEventListener('resize', vvHandler)")
     expect(mobileChatSource).toContain('padding-bottom: env(safe-area-inset-bottom)')
     expect(mobileChatSource).toContain('.chat-page.keyboard-open .input-bar { padding-bottom: 0; }')
+  })
+
+  it('keeps the browser default keyboard viewport mode verified on iPhone', () => {
     const indexHtml = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8')
-    expect(indexHtml).toContain('interactive-widget=resizes-content')
+    const viewport = indexHtml.match(/<meta name="viewport" content="([^"]+)"/)?.[1]
+    expect(viewport).toContain('viewport-fit=cover')
+    expect(viewport).not.toContain('interactive-widget=')
   })
 })
