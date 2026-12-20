@@ -33,3 +33,18 @@ export function updateMobileKeyboardState(
 
   return { baselineHeight, width, keyboardOpen }
 }
+
+/** The visual viewport and the root rect both use layout-viewport coordinates.
+ * pageTop instead includes document scrolling, which Safari may do on focus.
+ */
+export function getChatViewport(
+  visualViewport: Pick<VisualViewport, 'height' | 'offsetTop'> | null | undefined,
+  layoutHeight: number,
+  rootTop: number,
+): { height: number; top: number } {
+  if (!visualViewport || visualViewport.height <= 0) return { height: layoutHeight, top: 0 }
+  return {
+    height: visualViewport.height,
+    top: visualViewport.offsetTop - rootTop,
+  }
+}

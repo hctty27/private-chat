@@ -1,5 +1,5 @@
 <template>
-  <div class="mobile-root">
+  <div ref="mobileRoot" class="mobile-root">
     <div v-if="!chatting" class="contact-page">
       <ContactList
         :contacts="chatStore.sortedContacts"
@@ -267,7 +267,7 @@ import { formatChatTime as fmtChatTime, formatFileSize as fmtSize } from '../uti
 import { formatContactPresence } from '../utils/availability'
 import { getMessageActions, type MessageAction } from '../utils/messageActions'
 import { isIOSDevice } from '../utils/platform'
-import { updateMobileKeyboardState, type MobileKeyboardState } from '../utils/mobileViewport'
+import { getChatViewport, updateMobileKeyboardState, type MobileKeyboardState } from '../utils/mobileViewport'
 import ContactList from '../components/ContactList.vue'
 import MediaPreview from '../components/MediaPreview.vue'
 import MediaMessageCard from '../components/MediaMessageCard.vue'
@@ -305,6 +305,7 @@ const emojiOpen = ref(false)
 const inputFocused = ref(false)
 const keyboardOpen = ref(false)
 const viewportHeight = ref(0)
+const mobileRoot = ref<HTMLElement | null>(null)
 const viewportTop = ref(0)
 const composerHeight = ref(70)
 const previewVisible = ref(false)
@@ -474,7 +475,9 @@ function schedulePinnedEndSync() {
 
 function updateViewport() {
   const vv = window.visualViewport
-  const nextHeight = vv?.height || window.innerHeight
+  const { height: nextHeight, top: nextTop } = getChatViewport(
+    vv, window.innerHeight, mobileRoot.value?.getBoundingClientRect().top ?? 0,
+  )
   keyboardState = updateMobileKeyboardState(keyboardState, {
     layoutHeight: window.innerHeight,
     visualHeight: nextHeight,
@@ -485,7 +488,7 @@ function updateViewport() {
   keyboardOpen.value = keyboardState.keyboardOpen
   const heightChanged = Math.abs(nextHeight - viewportHeight.value) > 0.5
   viewportHeight.value = nextHeight
-  viewportTop.value = vv ? Math.max(0, vv.pageTop) : 0
+  viewportTop.value = nextTop
   if (heightChanged && inputFocused.value && focusStartedAtEnd) schedulePinnedEndSync()
 }
 
