@@ -134,6 +134,7 @@ func (a *App) contactsHandler(c *gin.Context) {
 			availabilityNote = availability.Note
 		}
 		result = append(result, model.ContactDTO{
+			EmailNotifyAvailable: a.emailNotifyAvailable(targetUser.Email),
 			UserID:              targetID,
 			Nickname:            targetUser.Nickname,
 			Online:              onlineMap[targetID],

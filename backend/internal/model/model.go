@@ -28,6 +28,7 @@ type LoginResponse struct {
 }
 
 type ContactDTO struct {
+	EmailNotifyAvailable bool    `json:"emailNotifyAvailable"`
 	UserID              int64   `json:"userId"`
 	Nickname            string  `json:"nickname"`
 	Online              bool    `json:"online"`
@@ -133,6 +134,7 @@ type FilePresignUploadDTO struct {
 }
 
 type User struct {
+	Email               *string    `gorm:"column:email" json:"-"`
 	ID                  int64      `gorm:"column:id;primaryKey;autoIncrement"`
 	Username            string     `gorm:"column:username"`
 	Password            string     `gorm:"column:password"`

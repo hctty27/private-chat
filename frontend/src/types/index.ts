@@ -24,6 +24,7 @@ export interface Availability {
 }
 
 export interface Contact {
+  emailNotifyAvailable?: boolean
   userId: number
   nickname: string
   online: boolean
