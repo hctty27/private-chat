@@ -40,6 +40,10 @@ export function getContacts() {
   return api.get<ApiResponse<Contact[]>>('/api/contacts')
 }
 
+export function notifyContactEmail(targetId: number) {
+  return api.post<ApiResponse<{ accepted: boolean; cooldownSeconds: number }>>(`/api/contacts/${targetId}/notify-email`)
+}
+
 export function getWebRTCStatus() {
   return api.get<ApiResponse<WebRTCStatus>>('/api/webrtc/status')
 }

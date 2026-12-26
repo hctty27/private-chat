@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS t_user (
     password     VARCHAR(128) NOT NULL,
     nickname              VARCHAR(50) NOT NULL,
     city                  VARCHAR(100),
+    email                 VARCHAR(254),
     last_seen_at          TIMESTAMPTZ,
     availability_start_at TIMESTAMPTZ,
     availability_end_at   TIMESTAMPTZ,

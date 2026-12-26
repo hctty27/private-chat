@@ -286,6 +286,7 @@ func (a *App) routes() (*gin.Engine, error) {
 			protected.POST("/auth/keepalive", a.keepAliveHandler)
 			protected.POST("/auth/logout", a.logoutHandler)
 			protected.GET("/contacts", a.contactsHandler)
+			protected.POST("/contacts/:targetId/notify-email", a.requireContactParam("targetId"), a.notifyEmailHandler)
 			protected.GET("/availability", a.getAvailabilityHandler)
 			protected.GET("/webrtc/status", a.webRTCStatusHandler)
 			protected.GET("/webrtc/ice-config", a.iceConfigHandler)

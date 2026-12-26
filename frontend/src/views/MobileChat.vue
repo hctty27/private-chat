@@ -19,6 +19,10 @@
           <div class="ch-name">{{ chatStore.currentContact?.nickname }}</div>
           <div class="ch-status" :title="chatStore.currentContact?.availabilityNote || undefined">{{ chatStore.currentContact ? formatContactPresence(chatStore.currentContact) : '' }}</div>
         </div>
+        <EmailNotifyButton
+          :target-id="chatStore.currentContact?.userId"
+          :available="chatStore.currentContact?.emailNotifyAvailable === true"
+        />
         <VoiceCallButton
           class="mobile-call-button"
           :disabled="!chatStore.wsConnected || chatStore.wsStatus !== 'connected' || callStore.phase !== 'idle'"
@@ -283,6 +287,7 @@ import VirtualMessageList from '../components/VirtualMessageList.vue'
 import ReplyComposerBar from '../components/ReplyComposerBar.vue'
 import AvailabilityDialog from '../components/AvailabilityDialog.vue'
 import VoiceCallButton from '../components/VoiceCallButton.vue'
+import EmailNotifyButton from '../components/EmailNotifyButton.vue'
 import type { CallType, Message } from '../types'
 
 const IncomingCallOverlay = defineAsyncComponent(() => import('../components/IncomingCallOverlay.vue'))

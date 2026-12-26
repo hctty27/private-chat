@@ -19,7 +19,7 @@
 - **表情支持** - 内置 Emoji 表情选择器
 - **单点登录** - 新设备登录自动踢掉旧连接
 - **登录城市记录** - 使用镜像内置 ip2region IPv4/IPv6 离线库异步更新用户省/市级位置，不依赖外部定位 API
-- **登录邮件提醒** - 可按用户 ID 通过 Resend 异步发送登录 IP、地区和设备信息，失败不影响登录
+- **邮件通知** - 在联系人聊天窗口手动发送低敏感度提醒，复用 Resend，支持模板轮换和 Redis 限流
 - **联系人授权** - 历史消息、发送消息和已读回执要求联系人关系
 - **移动适配** - 针对 iOS/移动端优化的固定布局
 
@@ -386,8 +386,10 @@ WebSocket 默认只允许同源连接。额外跨域来源通过 `WS_ALLOWED_ORI
 - `WS_ALLOWED_ORIGINS` - 可选的跨域 WebSocket Origin 白名单
 - `TRUSTED_PROXIES` - Gin 可信代理 IP/CIDR；登录城市定位依赖它正确解析真实客户端 IP
 - `IP2REGION_V4_XDB` / `IP2REGION_V6_XDB` - ip2region IPv4/IPv6 XDB 路径；Docker 镜像默认内置 v3.17.0 数据到 `/app/data`，通常无需修改
-- `LOGIN_ALERT_USER_IDS` - 需要发送登录提醒的用户 ID，多个使用逗号分隔；留空关闭功能
-- `RESEND_API_KEY` / `RESEND_FROM` / `LOGIN_ALERT_EMAIL` - Resend API Key、已验证发件地址和提醒收件地址；仅在启用登录提醒时必填
+- `RESEND_API_KEY` / `RESEND_FROM` - Resend API Key 和真实、已验证的发件地址；两项同时留空关闭邮件通知，同时配置开启。
+- 收件地址保存在 `t_user.email`（可空，最长 254 字符），只为明确同意接收通知的用户设置。管理员可在数据库中设置或置为 NULL 关闭，不向联系人返回真实地址。例如：`UPDATE t_user SET email = 'user@example.com' WHERE id = 2;`（仅示例）。
+- 旧 `LOGIN_ALERT_USER_IDS` / `LOGIN_ALERT_EMAIL` 不再使用，升级后删除旧配置，不会自动迁移实际收件地址。登录不再发送邮件。
+- 邮件仅由双向联系人主动触发。收件邮箱冷却 60 秒；每账号每日最多 50 次发送尝试，每邮箱每日最多 30 次接收尝试（UTC 日）。服务端保留最后一次模板选择，使用真实发件身份，不包含聊天内容、链接或追踪像素。Resend 接受请求不代表最终投递成功。
 - `POSTGRES_*` - PostgreSQL 连接配置；`migrate` 和 backend 共用
 - `REDIS_*` - Redis 连接配置
 - `R2_*` - Cloudflare R2 文件存储配置

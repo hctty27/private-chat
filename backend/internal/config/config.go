@@ -36,8 +36,6 @@ type Config struct {
 	TimeZone                string
 	ResendAPIKey            string
 	ResendFrom              string
-	LoginAlertUserIDs       []string
-	LoginAlertEmail         string
 	WebRTCEnabled           bool
 	WebRTCICEPolicy         string
 	WebRTCTurnProvider      string
@@ -78,8 +76,6 @@ func Load() Config {
 		TimeZone:                envOrDefault("TIME_ZONE", "Asia/Shanghai"),
 		ResendAPIKey:            envOrDefault("RESEND_API_KEY", ""),
 		ResendFrom:              envOrDefault("RESEND_FROM", ""),
-		LoginAlertUserIDs:       envList("LOGIN_ALERT_USER_IDS"),
-		LoginAlertEmail:         envOrDefault("LOGIN_ALERT_EMAIL", ""),
 		WebRTCEnabled:           envBoolOrDefault("WEBRTC_ENABLED", false),
 		WebRTCICEPolicy:         envOrDefault("WEBRTC_ICE_POLICY", "all"),
 		WebRTCTurnProvider:      envOrDefault("WEBRTC_TURN_PROVIDER", "cloudflare"),
@@ -100,7 +96,7 @@ func (c Config) Validate() error {
 	if len(secret) < 32 {
 		return fmt.Errorf("JWT_SECRET must be at least 32 characters")
 	}
-	if err := c.validateLoginAlert(); err != nil {
+	if err := c.validateEmailNotify(); err != nil {
 		return err
 	}
 	if !c.WebRTCEnabled {
@@ -143,24 +139,14 @@ func (c Config) Validate() error {
 	return nil
 }
 
-func (c Config) validateLoginAlert() error {
-	if len(c.LoginAlertUserIDs) == 0 {
+func (c Config) validateEmailNotify() error {
+	key := strings.TrimSpace(c.ResendAPIKey)
+	from := strings.TrimSpace(c.ResendFrom)
+	if key == "" && from == "" {
 		return nil
 	}
-	for _, rawID := range c.LoginAlertUserIDs {
-		id, err := strconv.ParseInt(strings.TrimSpace(rawID), 10, 64)
-		if err != nil || id <= 0 {
-			return fmt.Errorf("LOGIN_ALERT_USER_IDS must contain positive integer user IDs")
-		}
-	}
-	if strings.TrimSpace(c.ResendAPIKey) == "" {
-		return fmt.Errorf("RESEND_API_KEY is required when LOGIN_ALERT_USER_IDS is configured")
-	}
-	if strings.TrimSpace(c.ResendFrom) == "" {
-		return fmt.Errorf("RESEND_FROM is required when LOGIN_ALERT_USER_IDS is configured")
-	}
-	if strings.TrimSpace(c.LoginAlertEmail) == "" {
-		return fmt.Errorf("LOGIN_ALERT_EMAIL is required when LOGIN_ALERT_USER_IDS is configured")
+	if key == "" || from == "" {
+		return fmt.Errorf("RESEND_API_KEY and RESEND_FROM must be configured together")
 	}
 	return nil
 }
