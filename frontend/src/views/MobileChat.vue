@@ -19,15 +19,17 @@
           <div class="ch-name">{{ chatStore.currentContact?.nickname }}</div>
           <div class="ch-status" :title="chatStore.currentContact?.availabilityNote || undefined">{{ chatStore.currentContact ? formatContactPresence(chatStore.currentContact) : '' }}</div>
         </div>
-        <EmailNotifyButton
-          :target-id="chatStore.currentContact?.userId"
-          :available="chatStore.currentContact?.emailNotifyAvailable === true"
-        />
-        <VoiceCallButton
-          class="mobile-call-button"
-          :disabled="!chatStore.wsConnected || chatStore.wsStatus !== 'connected' || callStore.phase !== 'idle'"
-          @call="startCurrentCall"
-        />
+        <div class="chat-head-actions">
+          <EmailNotifyButton
+            :target-id="chatStore.currentContact?.userId"
+            :available="chatStore.currentContact?.emailNotifyAvailable === true"
+          />
+          <VoiceCallButton
+            class="mobile-call-button"
+            :disabled="!chatStore.wsConnected || chatStore.wsStatus !== 'connected' || callStore.phase !== 'idle'"
+            @call="startCurrentCall"
+          />
+        </div>
       </div>
 
       <div class="connection-notice-layer">
@@ -914,13 +916,13 @@ body.mobile-chat-viewport { position: fixed; inset: 0; }
 .mobile-root { width: 100%; height: 100%; overflow: hidden; }
 .contact-page { height: 100%; }
 .chat-page { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: hidden; background: #ededed; }
-.chat-head { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; padding: 6px 16px; background: rgba(255,255,255,0.96); border-bottom: 1px solid rgba(0,0,0,0.08); flex-shrink: 0; padding-top: calc(6px + env(safe-area-inset-top)); min-height: 56px; backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); }
+.chat-head { display: grid; grid-template-columns: 44px minmax(0, 1fr) 88px; grid-template-rows: auto; align-items: center; padding: 6px 16px; background: rgba(255,255,255,0.96); border-bottom: 1px solid rgba(0,0,0,0.08); flex-shrink: 0; padding-top: calc(6px + env(safe-area-inset-top)); min-height: 56px; backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); }
 .back { width: 44px; height: 44px; justify-self: start; font-size: 32px; line-height: 1; color: #1c1c1e; background: none; border: none; cursor: pointer; padding: 0; font-weight: 300; -webkit-tap-highlight-color: transparent; border-radius: 22px; touch-action: manipulation; }
 .back:active { background: #f2f2f7; }
 .ch-info { min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; line-height: 1.15; }
 .ch-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; font-weight: 600; color: #111; }
-.ch-status { margin-top: 3px; font-size: 11px; color: #8e8e93; }
-.mobile-call-button { justify-self: end; }
+.ch-status { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 3px; font-size: 11px; color: #8e8e93; }
+.chat-head-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: nowrap; width: 88px; min-width: 88px; }
 .connection-notice-layer { position: relative; height: 0; flex: 0 0 0; z-index: 25; pointer-events: none; }
 .connection-notice-layer :deep(.connection-notice) { position: absolute; top: 8px; left: calc(12px + env(safe-area-inset-left)); right: calc(12px + env(safe-area-inset-right)); margin: 0 !important; pointer-events: auto; }
 .msg-scroll { flex: 1; overflow-y: auto; min-height: 0; -webkit-overflow-scrolling: touch; padding: 12px; background: #ededed; touch-action: pan-y; overflow-anchor: none; }

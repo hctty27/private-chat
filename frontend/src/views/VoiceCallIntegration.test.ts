@@ -21,7 +21,19 @@ describe('voice call view integration', () => {
     expect(mobile).toContain('<VoiceCallOverlay')
     expect(mobile).not.toContain("mobileHistory.pushOverlay(contactId, 'call')")
     expect(mobile).not.toContain("state.overlay === 'call'")
-    expect(mobile).toContain('grid-template-columns: 44px minmax(0, 1fr) 44px')
+    expect(mobile).toContain('grid-template-columns: 44px minmax(0, 1fr) 88px')
+    expect(mobile).toContain('grid-template-rows: auto')
+  })
+
+  it('keeps email and voice controls together in a single non-wrapping header action group', () => {
+    for (const source of [desktop, mobile]) {
+      const actions = source.match(/<div class="chat-head-actions">([\s\S]*?)<\/div>/)?.[1]
+      expect(actions).toBeDefined()
+      expect(actions).toContain('<EmailNotifyButton')
+      expect(actions).toContain('<VoiceCallButton')
+      expect(source).toMatch(/\.chat-head-actions\s*\{[^}]*display: flex;[^}]*flex-wrap: nowrap;/)
+      expect(source).toMatch(/\.ch-info\s*\{[^}]*min-width: 0;/)
+    }
   })
 
   it('loads call overlays and WebRTC runtime only when needed', () => {

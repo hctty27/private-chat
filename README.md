@@ -386,7 +386,7 @@ WebSocket 默认只允许同源连接。额外跨域来源通过 `WS_ALLOWED_ORI
 - `WS_ALLOWED_ORIGINS` - 可选的跨域 WebSocket Origin 白名单
 - `TRUSTED_PROXIES` - Gin 可信代理 IP/CIDR；登录城市定位依赖它正确解析真实客户端 IP
 - `IP2REGION_V4_XDB` / `IP2REGION_V6_XDB` - ip2region IPv4/IPv6 XDB 路径；Docker 镜像默认内置 v3.17.0 数据到 `/app/data`，通常无需修改
-- `RESEND_API_KEY` / `RESEND_FROM` - Resend API Key 和真实、已验证的发件地址；两项同时留空关闭邮件通知，同时配置开启。
+- `RESEND_API_KEY` / `RESEND_FROM` - Resend API Key 和真实、已验证的发件地址；两项同时留空关闭邮件通知，同时配置开启。旧发件显示名 Private Chat（或未设置显示名）会自动使用固定的 Daily Brief，已验证地址不变；自定义真实发件名称保留。
 - 收件地址保存在 `t_user.email`（可空，最长 254 字符），只为明确同意接收通知的用户设置。管理员可在数据库中设置或置为 NULL 关闭，不向联系人返回真实地址。例如：`UPDATE t_user SET email = 'user@example.com' WHERE id = 2;`（仅示例）。
 - 旧 `LOGIN_ALERT_USER_IDS` / `LOGIN_ALERT_EMAIL` 不再使用，升级后删除旧配置，不会自动迁移实际收件地址。登录不再发送邮件。
 - 邮件仅由双向联系人主动触发。收件邮箱冷却 60 秒；每账号每日最多 50 次发送尝试，每邮箱每日最多 30 次接收尝试（UTC 日）。服务端保留最后一次模板选择，使用真实发件身份，不包含聊天内容、链接或追踪像素。Resend 接受请求不代表最终投递成功。

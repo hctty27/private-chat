@@ -27,16 +27,18 @@
             <div class="ch-name">{{ chatStore.currentContact.nickname }}</div>
             <div class="ch-status" :title="chatStore.currentContact.availabilityNote || undefined">{{ formatContactPresence(chatStore.currentContact) }}</div>
           </div>
-          <EmailNotifyButton
-            :target-id="chatStore.currentContact?.userId"
-            :available="chatStore.currentContact?.emailNotifyAvailable === true"
-          />
-          <VoiceCallButton
-            v-if="callStore.available"
-            class="desktop-call-button"
-            :disabled="!chatStore.wsConnected || chatStore.wsStatus !== 'connected' || callStore.phase !== 'idle'"
-            @call="startCurrentCall"
-          />
+          <div class="chat-head-actions">
+            <EmailNotifyButton
+              :target-id="chatStore.currentContact?.userId"
+              :available="chatStore.currentContact?.emailNotifyAvailable === true"
+            />
+            <VoiceCallButton
+              v-if="callStore.available"
+              class="desktop-call-button"
+              :disabled="!chatStore.wsConnected || chatStore.wsStatus !== 'connected' || callStore.phase !== 'idle'"
+              @call="startCurrentCall"
+            />
+          </div>
         </div>
 
         <ConnectionNotice
@@ -598,10 +600,10 @@ html, body, #app { margin: 0; padding: 0; width: 100%; height: 100%; overflow: h
 .chat-main { flex: 1; display: flex; flex-direction: column; min-width: 0; position: relative; }
 .chat-head { display: flex; align-items: center; gap: 10px; padding: 10px 16px; background: #fff; border-bottom: 1px solid #e5e5e5; flex-shrink: 0; min-height: 52px; }
 .ch-avatar { width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(135deg, #60a5fa, #a78bfa); display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 600; font-size: 14px; flex-shrink: 0; }
-.ch-info { display: flex; flex-direction: column; }
-.desktop-call-button { margin-left: auto; }
-.ch-name { font-size: 15px; font-weight: 500; color: #111; }
-.ch-status { font-size: 12px; color: #999; }
+.ch-info { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
+.chat-head-actions { display: flex; align-items: center; flex: 0 0 auto; flex-wrap: nowrap; margin-left: auto; }
+.ch-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 15px; font-weight: 500; color: #111; }
+.ch-status { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; color: #999; }
 .msg-scroll { flex: 1; overflow-y: auto; padding: 12px; background: #ededed; }
 :deep(.new-message-button) { position: absolute; right: 24px; bottom: 74px; z-index: 5; }
 .load-more { text-align: center; height: 44px; padding: 0 8px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 8px; }
