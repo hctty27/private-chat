@@ -33,24 +33,9 @@ type ContactDTO struct {
 	Nickname             string  `json:"nickname"`
 	Online               bool    `json:"online"`
 	LastSeenAt           *string `json:"lastSeenAt"`
-	AvailabilityStartAt  *string `json:"availabilityStartAt"`
-	AvailabilityEndAt    *string `json:"availabilityEndAt"`
-	AvailabilityNote     *string `json:"availabilityNote"`
 	LastMessage          *string `json:"lastMessage"`
 	LastMessageAt        *string `json:"lastMessageTime"`
 	UnreadCount          int     `json:"unreadCount"`
-}
-
-type AvailabilityRequest struct {
-	StartAt string  `json:"startAt"`
-	EndAt   string  `json:"endAt"`
-	Note    *string `json:"note"`
-}
-
-type AvailabilityDTO struct {
-	StartAt string  `json:"startAt"`
-	EndAt   string  `json:"endAt"`
-	Note    *string `json:"note"`
 }
 
 type MessageReplyDTO struct {
@@ -134,17 +119,14 @@ type FilePresignUploadDTO struct {
 }
 
 type User struct {
-	Email               *string    `gorm:"column:email" json:"-"`
-	ID                  int64      `gorm:"column:id;primaryKey;autoIncrement"`
-	Username            string     `gorm:"column:username"`
-	Password            string     `gorm:"column:password"`
-	Nickname            string     `gorm:"column:nickname"`
-	City                *string    `gorm:"column:city"`
-	LastSeenAt          *time.Time `gorm:"column:last_seen_at"`
-	AvailabilityStartAt *time.Time `gorm:"column:availability_start_at"`
-	AvailabilityEndAt   *time.Time `gorm:"column:availability_end_at"`
-	AvailabilityNote    *string    `gorm:"column:availability_note"`
-	CreatedAt           time.Time  `gorm:"column:created_at;autoCreateTime"`
+	Email      *string    `gorm:"column:email" json:"-"`
+	ID         int64      `gorm:"column:id;primaryKey;autoIncrement"`
+	Username   string     `gorm:"column:username"`
+	Password   string     `gorm:"column:password"`
+	Nickname   string     `gorm:"column:nickname"`
+	City       *string    `gorm:"column:city"`
+	LastSeenAt *time.Time `gorm:"column:last_seen_at"`
+	CreatedAt  time.Time  `gorm:"column:created_at;autoCreateTime"`
 }
 
 func (User) TableName() string { return "t_user" }

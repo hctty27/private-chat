@@ -13,18 +13,7 @@ CREATE TABLE IF NOT EXISTS t_user (
     city                  VARCHAR(100),
     email                 VARCHAR(254),
     last_seen_at          TIMESTAMPTZ,
-    availability_start_at TIMESTAMPTZ,
-    availability_end_at   TIMESTAMPTZ,
-    availability_note     VARCHAR(80),
-    created_at            TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT ck_user_availability_window CHECK (
-        (availability_start_at IS NULL AND availability_end_at IS NULL)
-        OR (
-            availability_start_at IS NOT NULL
-            AND availability_end_at IS NOT NULL
-            AND availability_end_at > availability_start_at
-        )
-    )
+    created_at            TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- 关系表

@@ -1,5 +1,5 @@
 import axios from 'axios'
-import type { ApiResponse, Availability, LoginResponse, SessionResponse, Contact, MessagesResponse, FileUploadResponse, FilePresignUploadResponse, FileMultipartCompletedPart, WebRTCIceConfig, WebRTCStatus } from '../types'
+import type { ApiResponse, LoginResponse, SessionResponse, Contact, MessagesResponse, FileUploadResponse, FilePresignUploadResponse, FileMultipartCompletedPart, WebRTCIceConfig, WebRTCStatus } from '../types'
 import { forceLogout } from '../auth/session'
 
 const api = axios.create({
@@ -50,18 +50,6 @@ export function getWebRTCStatus() {
 
 export function getWebRTCIceConfig() {
   return api.get<ApiResponse<WebRTCIceConfig>>('/api/webrtc/ice-config')
-}
-
-export function getAvailability() {
-  return api.get<ApiResponse<Availability | null>>('/api/availability')
-}
-
-export function setAvailability(payload: { startAt: string; endAt: string; note: string | null }) {
-  return api.put<ApiResponse<Availability>>('/api/availability', payload)
-}
-
-export function clearAvailability() {
-  return api.delete<ApiResponse<null>>('/api/availability')
 }
 
 export function getMessages(targetId: number, cursor?: string, size = 20, mode: 'init' | 'loadMore' = 'init') {

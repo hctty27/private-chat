@@ -17,21 +17,12 @@ export interface SessionResponse {
   nickname: string
 }
 
-export interface Availability {
-  startAt: string
-  endAt: string
-  note: string | null
-}
-
 export interface Contact {
   emailNotifyAvailable?: boolean
   userId: number
   nickname: string
   online: boolean
   lastSeenAt: string | null
-  availabilityStartAt?: string | null
-  availabilityEndAt?: string | null
-  availabilityNote?: string | null
   lastMessage: string
   lastMessageTime: string
   unreadCount: number
@@ -120,16 +111,6 @@ export interface WsOnlineMessage {
   data: { userId: number; online: boolean; lastSeenAt?: string }
 }
 
-export interface WsAvailabilityMessage {
-  type: 'availability'
-  data: {
-    userId: number
-    startAt: string | null
-    endAt: string | null
-    note: string | null
-  }
-}
-
 export interface WsHeartbeatAck {
   type: 'heartbeat_ack'
   data: {}
@@ -140,7 +121,7 @@ export interface WsKickedMessage {
   data: { message: string }
 }
 
-export type WsServerMessage = WsChatMessage | WsReadMessage | WsOnlineMessage | WsAvailabilityMessage | WsHeartbeatAck | WsKickedMessage | WsCallServerMessage
+export type WsServerMessage = WsChatMessage | WsReadMessage | WsOnlineMessage | WsHeartbeatAck | WsKickedMessage | WsCallServerMessage
 
 export interface WsClientChat {
   type: 'chat'
