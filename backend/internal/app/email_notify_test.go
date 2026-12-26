@@ -59,7 +59,7 @@ func TestEmailNotificationRedisReservation(t *testing.T) {
 	if first != 0 || reserve("two") != -1 {
 		t.Fatal("cooldown not applied")
 	}
-	r.FastForward(61*time.Second)
+	r.FastForward(61 * time.Second)
 	second := reserve("three")
 	if second < 0 || second == first {
 		t.Fatal("template repeated")
@@ -76,7 +76,7 @@ func TestEmailNotificationRedisReservation(t *testing.T) {
 	if reserve("five") < 0 {
 		t.Fatal("reservation not released")
 	}
-	r.FastForward(61*time.Second)
+	r.FastForward(61 * time.Second)
 	r.Set(keys[2], "30")
 	if reserve("six") != -3 {
 		t.Fatal("receiver limit not applied")

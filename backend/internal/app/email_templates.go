@@ -40,7 +40,7 @@ func buildNotificationEmail(index int) notificationEmail {
 	}
 	return notificationEmail{
 		Subject: t.subject,
-		Text: t.subject + "\n\n" + t.tip + "\n\n" + footer,
-		HTML: fmt.Sprintf("<!doctype html><html lang='zh-CN'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'></head><body style='margin:0;background:%s;font-family:Arial,sans-serif;color:#252525'><div style='max-width:600px;margin:24px auto;background:#fff;border-radius:12px;overflow:hidden'>%s<p style='font-size:12px;color:#666;padding:0 24px 24px;line-height:1.6'>%s</p></div></body></html>", t.background, body, footer),
+		Text:    t.subject + "\n\n" + t.tip + "\n\n" + footer,
+		HTML:    fmt.Sprintf("<!doctype html><html lang='zh-CN'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'></head><body style='margin:0;background:%s;font-family:Arial,sans-serif;color:#252525'><div style='max-width:600px;margin:24px auto;background:#fff;border-radius:12px;overflow:hidden'>%s<p style='font-size:12px;color:#666;padding:0 24px 24px;line-height:1.6'>%s</p></div></body></html>", t.background, body, footer),
 	}
 }
