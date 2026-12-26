@@ -14,7 +14,9 @@ import (
 )
 
 func TestNotificationTemplates(t *testing.T) {
-	if len(notificationTemplates) < 10 { t.Fatal("too few templates") }
+	if len(notificationTemplates) < 10 {
+		t.Fatal("too few templates")
+	}
 	subjects := map[string]bool{}
 	for i := range notificationTemplates {
 		m := buildNotificationEmail(i)
@@ -23,7 +25,9 @@ func TestNotificationTemplates(t *testing.T) {
 		}
 		subjects[m.Subject] = true
 		for _, forbidden := range []string{"<a ", "<img", "Private Chat", "Apple", "Microsoft"} {
-			if strings.Contains(m.HTML, forbidden) { t.Fatalf("unexpected content: %s", forbidden) }
+			if strings.Contains(m.HTML, forbidden) {
+				t.Fatalf("unexpected content: %s", forbidden)
+			}
 		}
 	}
 }
@@ -38,7 +42,7 @@ func TestNotificationAddress(t *testing.T) {
 
 func TestEmailNotificationRedisReservation(t *testing.T) {
 	r := miniredis.RunT(t)
-	client := redis.NewClient(&redis.Options{Addr:r.Addr()})
+	client := redis.NewClient(&redis.Options{Addr: r.Addr()})
 	defer client.Close()
 	ctx := context.Background()
 	keys := notificationRedisKeys(1, "owner@example.com", time.Now())
@@ -46,24 +50,42 @@ func TestEmailNotificationRedisReservation(t *testing.T) {
 	reserve := func(token string) int {
 		t.Helper()
 		got, err := reserveEmailNotification.Run(ctx, client, keys, token, 60, 50, 30, n, 0, 0).Int()
-		if err != nil { t.Fatal(err) }
+		if err != nil {
+			t.Fatal(err)
+		}
 		return got
 	}
 	first := reserve("one")
-	if first != 0 || reserve("two") != -1 { t.Fatal("cooldown not applied") }
+	if first != 0 || reserve("two") != -1 {
+		t.Fatal("cooldown not applied")
+	}
 	r.FastForward(61*time.Second)
 	second := reserve("three")
-	if second < 0 || second == first { t.Fatal("template repeated") }
-	if err := releaseEmailNotification.Run(ctx, client, keys[:1], "wrong").Err(); err != nil { t.Fatal(err) }
-	if reserve("four") != -1 { t.Fatal("wrong token released cooldown") }
-	if err := releaseEmailNotification.Run(ctx, client, keys[:1], "three").Err(); err != nil { t.Fatal(err) }
-	if reserve("five") < 0 { t.Fatal("reservation not released") }
+	if second < 0 || second == first {
+		t.Fatal("template repeated")
+	}
+	if err := releaseEmailNotification.Run(ctx, client, keys[:1], "wrong").Err(); err != nil {
+		t.Fatal(err)
+	}
+	if reserve("four") != -1 {
+		t.Fatal("wrong token released cooldown")
+	}
+	if err := releaseEmailNotification.Run(ctx, client, keys[:1], "three").Err(); err != nil {
+		t.Fatal(err)
+	}
+	if reserve("five") < 0 {
+		t.Fatal("reservation not released")
+	}
 	r.FastForward(61*time.Second)
 	r.Set(keys[2], "30")
-	if reserve("six") != -3 { t.Fatal("receiver limit not applied") }
+	if reserve("six") != -3 {
+		t.Fatal("receiver limit not applied")
+	}
 	r.Set(keys[2], "0")
 	r.Set(keys[1], "50")
-	if reserve("seven") != -2 { t.Fatal("sender limit not applied") }
+	if reserve("seven") != -2 {
+		t.Fatal("sender limit not applied")
+	}
 }
 
 func TestSendNotificationEmail(t *testing.T) {
@@ -72,7 +94,9 @@ func TestSendNotificationEmail(t *testing.T) {
 		if r.Method != http.MethodPost || r.Header.Get("Authorization") != "Bearer re_test" || r.Header.Get("Idempotency-Key") != "test-key" {
 			t.Error("incorrect email request")
 		}
-		if err := json.NewDecoder(r.Body).Decode(&received); err != nil { t.Error(err) }
+		if err := json.NewDecoder(r.Body).Decode(&received); err != nil {
+			t.Error(err)
+		}
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer server.Close()

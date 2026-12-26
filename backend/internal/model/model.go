@@ -29,16 +29,16 @@ type LoginResponse struct {
 
 type ContactDTO struct {
 	EmailNotifyAvailable bool    `json:"emailNotifyAvailable"`
-	UserID              int64   `json:"userId"`
-	Nickname            string  `json:"nickname"`
-	Online              bool    `json:"online"`
-	LastSeenAt          *string `json:"lastSeenAt"`
-	AvailabilityStartAt *string `json:"availabilityStartAt"`
-	AvailabilityEndAt   *string `json:"availabilityEndAt"`
-	AvailabilityNote    *string `json:"availabilityNote"`
-	LastMessage         *string `json:"lastMessage"`
-	LastMessageAt       *string `json:"lastMessageTime"`
-	UnreadCount         int     `json:"unreadCount"`
+	UserID               int64   `json:"userId"`
+	Nickname             string  `json:"nickname"`
+	Online               bool    `json:"online"`
+	LastSeenAt           *string `json:"lastSeenAt"`
+	AvailabilityStartAt  *string `json:"availabilityStartAt"`
+	AvailabilityEndAt    *string `json:"availabilityEndAt"`
+	AvailabilityNote     *string `json:"availabilityNote"`
+	LastMessage          *string `json:"lastMessage"`
+	LastMessageAt        *string `json:"lastMessageTime"`
+	UnreadCount          int     `json:"unreadCount"`
 }
 
 type AvailabilityRequest struct {

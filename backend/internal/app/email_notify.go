@@ -21,8 +21,8 @@ import (
 )
 
 const (
-	emailNotifyCooldown = 60
-	emailNotifyDailySendLimit = 50
+	emailNotifyCooldown          = 60
+	emailNotifyDailySendLimit    = 50
 	emailNotifyDailyReceiveLimit = 30
 )
 
@@ -56,10 +56,14 @@ return 0
 `)
 
 func notificationAddress(email *string) string {
-	if email == nil { return "" }
+	if email == nil {
+		return ""
+	}
 	raw := strings.TrimSpace(*email)
 	parsed, err := mail.ParseAddress(raw)
-	if err != nil || parsed.Address != raw || len(raw) > 254 { return "" }
+	if err != nil || parsed.Address != raw || len(raw) > 254 {
+		return ""
+	}
 	return parsed.Address
 }
 
@@ -83,7 +87,10 @@ func notificationRedisKeys(userID int64, address string, now time.Time) []string
 
 func (a *App) notifyEmailHandler(c *gin.Context) {
 	userID, ok := getUserID(c)
-	if !ok { unauthorized(c); return }
+	if !ok {
+		unauthorized(c)
+		return
+	}
 	targetID, err := strconv.ParseInt(c.Param("targetId"), 10, 64)
 	if err != nil || targetID <= 0 || targetID == userID {
 		respondError(c, http.StatusBadRequest, http.StatusBadRequest, "目标用户无效")
@@ -122,7 +129,9 @@ func (a *App) notifyEmailHandler(c *gin.Context) {
 	}
 	if index < 0 {
 		message := "发送过于频繁，请稍后再试"
-		if index == -2 || index == -3 { message = "已达到每日邮件通知上限" }
+		if index == -2 || index == -3 {
+			message = "已达到每日邮件通知上限"
+		}
 		respondError(c, http.StatusTooManyRequests, http.StatusTooManyRequests, message)
 		return
 	}
