@@ -103,10 +103,11 @@ describe('MobileChat message actions', () => {
 })
 
 describe('MobileChat iOS visual polish', () => {
-  it('centers the chat identity in a balanced navigation bar', () => {
+  it('centers the chat identity in the available space beside both actions', () => {
     expect(mobileChatSource).toContain('class="mobile-call-button"')
-    expect(mobileChatSource).toMatch(/\.chat-head\s*\{[^}]*grid-template-columns:\s*44px minmax\(0, 1fr\) 44px/s)
+    expect(mobileChatSource).toMatch(/\.chat-head\s*\{[^}]*grid-template-columns:\s*44px minmax\(0, 1fr\) 88px/s)
     expect(mobileChatSource).toMatch(/\.ch-info\s*\{[^}]*text-align:\s*center/s)
+    expect(mobileChatSource).toMatch(/\.chat-head-actions\s*\{[^}]*flex-wrap:\s*nowrap;[^}]*width:\s*88px/s)
   })
 
   it('uses a pill-style composer while preserving comfortable touch targets', () => {
