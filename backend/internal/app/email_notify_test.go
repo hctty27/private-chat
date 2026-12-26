@@ -24,6 +24,9 @@ func TestNotificationTemplates(t *testing.T) {
 			t.Fatalf("invalid template %d", i)
 		}
 		subjects[m.Subject] = true
+		if !strings.Contains(m.Text, notificationTemplates[i].first) || !strings.Contains(m.HTML, "02 / 延伸思考") || !strings.Contains(m.Text, "邮件提醒") {
+			t.Fatalf("missing editorial sections or opt-in notice in template %d", i)
+		}
 		for _, forbidden := range []string{"<a ", "<img", "Private Chat", "Apple", "Microsoft"} {
 			if strings.Contains(m.HTML, forbidden) {
 				t.Fatalf("unexpected content: %s", forbidden)
@@ -88,6 +91,19 @@ func TestEmailNotificationRedisReservation(t *testing.T) {
 	}
 }
 
+func TestNotificationSender(t *testing.T) {
+	for _, raw := range []string{"Private Chat <notify@example.com>", "privatechat <notify@example.com>", "notify@example.com"} {
+		got, err := notificationSender(raw)
+		if err != nil || !strings.Contains(got, "Daily Brief") || !strings.Contains(got, "notify@example.com") || strings.Contains(strings.ToLower(got), "private") {
+			t.Fatalf("legacy sender was not normalized: %q, %v", got, err)
+		}
+	}
+	custom := "Updates <notify@example.com>"
+	if got, err := notificationSender(custom); err != nil || got != custom {
+		t.Fatalf("custom sender changed: %q, %v", got, err)
+	}
+}
+
 func TestSendNotificationEmail(t *testing.T) {
 	var received resendEmailRequest
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -101,10 +117,10 @@ func TestSendNotificationEmail(t *testing.T) {
 	}))
 	defer server.Close()
 	m := buildNotificationEmail(0)
-	if err := sendNotificationEmail(context.Background(), server.Client(), server.URL, "re_test", "Updates <notify@example.com>", "owner@example.com", "test-key", m); err != nil {
+	if err := sendNotificationEmail(context.Background(), server.Client(), server.URL, "re_test", "Private Chat <notify@example.com>", "owner@example.com", "test-key", m); err != nil {
 		t.Fatal(err)
 	}
-	if received.Subject != m.Subject || len(received.To) != 1 || received.To[0] != "owner@example.com" || received.Text != m.Text || received.HTML != m.HTML {
+	if !strings.Contains(received.From, "Daily Brief") || received.Subject != m.Subject || len(received.To) != 1 || received.To[0] != "owner@example.com" || received.Text != m.Text || received.HTML != m.HTML {
 		t.Fatal("incorrect payload")
 	}
 }
