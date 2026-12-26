@@ -6,6 +6,8 @@
     :title="label"
     :aria-label="label"
     :aria-busy="sending"
+    @pointerdown="preserveInputFocus"
+    @mousedown="preserveInputFocus"
     @click="send"
   >
     <svg v-if="!sending" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -14,23 +16,35 @@
     </svg>
     <span v-else class="email-spinner" aria-hidden="true"></span>
   </button>
+  <CenteredToast :notice="notice" />
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, onBeforeUnmount, ref, reactive } from 'vue'
-import { ElMessage } from 'element-plus/es/components/message/index'
-import 'element-plus/theme-chalk/base.css'
-import 'element-plus/theme-chalk/el-message.css'
+import CenteredToast from './CenteredToast.vue'
 import { notifyContactEmail } from '../api'
 
 const props = defineProps<{ targetId?: number; available: boolean }>()
 const sending = ref(false)
+const notice = ref<{ kind: 'success' | 'error'; message: string } | null>(null)
+let disposed = false
 const cooldowns = reactive(new Map<number, number>())
 const now = ref(Date.now())
 let timer: ReturnType<typeof setInterval> | undefined
 const remaining = computed(() => Math.max(0, Math.ceil(((cooldowns.get(props.targetId ?? 0) ?? 0) - now.value) / 1000)))
 const disabled = computed(() => !props.targetId || !props.available || sending.value || remaining.value > 0)
 const label = computed(() => !props.available ? '对方未启用邮件通知' : sending.value ? '发送中' : remaining.value > 0 ? `请等待 ${remaining.value} 秒` : '发送邮件通知')
+
+function preserveInputFocus(event: MouseEvent) {
+  const active = document.activeElement
+  if (event.button === 0 && (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement || (active instanceof HTMLElement && active.isContentEditable))) {
+    event.preventDefault()
+  }
+}
+
+function showToast(kind: 'success' | 'error', message: string) {
+  if (!disposed) notice.value = { kind, message }
+}
 
 async function send() {
   if (disabled.value || !props.targetId) return
@@ -39,19 +53,19 @@ async function send() {
   try {
     const { data } = await notifyContactEmail(targetId)
     if (data.code !== 200 || !data.data?.accepted) {
-      ElMessage.error(data.message || '邮件通知发送失败')
+      showToast('error', data.message || '邮件通知发送失败')
       return
     }
     now.value = Date.now()
     cooldowns.set(targetId, now.value + (data.data.cooldownSeconds || 60) * 1000)
-    ElMessage.success('邮件通知已提交')
+    showToast('success', '邮件通知已提交')
   } catch (error: unknown) {
     const response = (error as { response?: { status?: number; data?: { message?: string } } })?.response
     if (response?.status === 429) {
       now.value = Date.now()
       cooldowns.set(targetId, now.value + 60000)
     }
-    ElMessage.error(response?.data?.message || '邮件通知发送失败，请稍后重试')
+    showToast('error', response?.data?.message || '邮件通知发送失败，请稍后重试')
   } finally {
     sending.value = false
   }
@@ -65,7 +79,10 @@ onMounted(() => {
     }
   }, 1000)
 })
-onBeforeUnmount(() => { if (timer !== undefined) clearInterval(timer) })
+onBeforeUnmount(() => {
+  disposed = true
+  if (timer !== undefined) clearInterval(timer)
+})
 </script>
 
 <style scoped>
