@@ -7,7 +7,6 @@
         :ws-connected="chatStore.wsConnected"
         :show-last-seen="false"
         @select="pickContact"
-        @availability="availabilityVisible = true"
         @logout="logout"
       />
     </aside>
@@ -25,7 +24,7 @@
           <div class="ch-avatar">{{ chatStore.currentContact.nickname[0] }}</div>
           <div class="ch-info">
             <div class="ch-name">{{ chatStore.currentContact.nickname }}</div>
-            <div class="ch-status" :title="chatStore.currentContact.availabilityNote || undefined">{{ formatContactPresence(chatStore.currentContact) }}</div>
+            <div class="ch-status">{{ formatContactPresence(chatStore.currentContact) }}</div>
           </div>
           <div class="chat-head-actions">
             <EmailNotifyButton
@@ -235,11 +234,6 @@
       @confirm="confirmAttachment"
     />
 
-    <AvailabilityDialog
-      :visible="availabilityVisible"
-      @close="availabilityVisible = false"
-    />
-
     <MessageActionMenu
       :visible="actionMenuVisible"
       :actions="actionMenuActions"
@@ -266,7 +260,7 @@ import { useChatComposer } from '../composables/useChatComposer'
 import { useChatAttachments } from '../composables/useChatAttachments'
 import { useChatMessageUi } from '../composables/useChatMessageUi'
 import { formatChatTime as fmtChatTime, formatFileSize as fmtSize } from '../utils/time'
-import { formatContactPresence } from '../utils/availability'
+import { formatContactPresence } from '../utils/presence'
 import { getMessageActions, type MessageAction } from '../utils/messageActions'
 import { isIOSDevice } from '../utils/platform'
 import ContactList from '../components/ContactList.vue'
@@ -282,7 +276,6 @@ import MessageActionMenu from '../components/MessageActionMenu.vue'
 import MessageReplyQuote from '../components/MessageReplyQuote.vue'
 import VirtualMessageList from '../components/VirtualMessageList.vue'
 import ReplyComposerBar from '../components/ReplyComposerBar.vue'
-import AvailabilityDialog from '../components/AvailabilityDialog.vue'
 import VoiceCallButton from '../components/VoiceCallButton.vue'
 import EmailNotifyButton from '../components/EmailNotifyButton.vue'
 import type { CallType, Message } from '../types'
@@ -306,7 +299,6 @@ const previewUrl = ref('')
 const previewType = ref<'image' | 'video'>('image')
 const previewPosterUrl = ref('')
 const dragActive = ref(false)
-const availabilityVisible = ref(false)
 const isIOS = isIOSDevice()
 
 const actionMenuVisible = ref(false)
