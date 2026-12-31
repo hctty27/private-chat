@@ -39,9 +39,11 @@ jobs:
         run: |
           python -m pip install playwright==1.62.0
           python -m playwright install --with-deps chromium webkit
-      - name: Preview and verify compact connection status
+      - name: Generate actual compact connection status previews
         env:
           PRIVATE_CHAT_CONNECTION_OUT: ${{ runner.temp }}/private-chat-connection-preview
+          PRIVATE_CHAT_CONNECTION_PREVIEW_ONLY: '1'
+          PRIVATE_CHAT_CONNECTION_ENGINES: chromium
         run: python -u scripts/test-connection-status-browser.py
       - uses: actions/upload-artifact@v4
         if: always()
@@ -49,6 +51,8 @@ jobs:
           name: synthetic-connection-status-preview
           path: ${{ runner.temp }}/private-chat-connection-preview/*.png
           if-no-files-found: warn
+      - name: Verify connection status, native chat reconnect and queue
+        run: python -u scripts/test-connection-status-browser.py
       - name: Test actual desktop and mobile message gestures
         env:
           PRIVATE_CHAT_PREVIEW_OUT: ${{ runner.temp }}/private-chat-context-preview

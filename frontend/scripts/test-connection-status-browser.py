@@ -58,7 +58,7 @@ def run(browser,engine,mobile,dark,width,preview):
     expect(page.locator('.cl-header .connection-status')).to_have_attribute('data-connection-state','connected')
     expect(page.locator('.cl-header .status-label')).to_have_text('已连接')
     if preview and mobile:page.screenshot(path=str(OUT/f'{engine}-mobile-list-connected.png'),animations='disabled')
-    page.locator('.contact-item').first.click()
+    page.locator('.contact-item').filter(has_text='好友 · 林').click()
     expect(page.locator('[data-msg-id="100"]')).to_be_visible()
     status=page.locator('.ch-status .connection-status')
     expect(status).to_have_attribute('data-connection-state','connected')
@@ -119,11 +119,37 @@ def run(browser,engine,mobile,dark,width,preview):
     print('PASS',engine,'mobile' if mobile else 'desktop',width,'dark' if dark else 'light','header unchanged, no duplicate/banner/overlap, offline, queued ack, recovery',flush=True)
     context.close()
 
+def visual_preview(browser,engine,mobile,dark,width):
+    context=browser.new_context(viewport={'width':width,'height':844 if mobile else 900},
+        is_mobile=mobile,has_touch=mobile,device_scale_factor=1,color_scheme='dark' if dark else 'light',
+        reduced_motion='reduce' if dark else 'no-preference')
+    page=context.new_page();fixture=f.setup(page,ROOT/'dist')
+    page.goto(f.ORIGIN+('/m/chat' if mobile else '/chat'))
+    expect(page.locator('.cl-header .connection-status')).to_have_attribute('data-connection-state','connected')
+    label=f'{engine}-'+('mobile' if mobile else 'desktop')+('-dark' if dark else '-light')
+    if mobile:page.screenshot(path=str(OUT/f'{label}-list-connected.png'),animations='disabled')
+    page.locator('.contact-item').filter(has_text='好友 · 林').click()
+    expect(page.locator('[data-msg-id="100"]')).to_be_visible(timeout=15000)
+    status=page.locator('.ch-status .connection-status')
+    expect(status).to_have_attribute('data-connection-state','connected')
+    expect(status.locator('.status-label')).to_have_text('在线')
+    page.wait_for_timeout(350)
+    before=geometry(page)
+    page.screenshot(path=str(OUT/f'{label}-connected.png'),animations='disabled')
+    assert fixture['socket'];fixture['socket'].close(code=1001,reason='synthetic disconnect')
+    expect(status).to_have_attribute('data-connection-state','reconnecting')
+    assert_in_place(page,before)
+    page.screenshot(path=str(OUT/f'{label}-reconnecting.png'),animations='disabled')
+    assert not fixture['errors'],fixture['errors']
+    print('PREVIEW',label,'connected and reconnecting, fixed geometry',flush=True)
+    context.close()
+
 if __name__=='__main__':
  with sync_playwright() as p:
     for engine in os.environ.get('PRIVATE_CHAT_CONNECTION_ENGINES','chromium,webkit').split(','):
         binary=os.environ.get('PRIVATE_CHAT_CHROMIUM_BIN') if engine=='chromium' else None
         browser=getattr(p,engine).launch(**({'executable_path':binary,'args':['--no-sandbox']} if binary else {}))
         for mobile,dark,width in [(False,False,1440),(False,True,1280),(True,False,390),(True,True,320)]:
-            run(browser,engine,mobile,dark,width,engine=='chromium')
+            if os.environ.get('PRIVATE_CHAT_CONNECTION_PREVIEW_ONLY')=='1':visual_preview(browser,engine,mobile,dark,width)
+            else:run(browser,engine,mobile,dark,width,False)
         browser.close()
