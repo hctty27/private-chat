@@ -47,6 +47,17 @@ jobs:
         env:
           PRIVATE_CHAT_MEDIA_OUT: ${{ runner.temp }}/private-chat-media-preview
         run: python -u scripts/test-media-scroll-browser.py
+      - name: Trace native downward touch scrolling through delayed media
+        env:
+          JITTER_OUT: ${{ runner.temp }}/private-chat-touch-traces
+          JITTER_LABEL: candidate
+        run: python -u scripts/test-touch-history-browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-touch-scroll-traces
+          path: ${{ runner.temp }}/private-chat-touch-traces/
+          if-no-files-found: warn
       - name: Test actual image gestures and video playback
         env:
           PRIVATE_CHAT_VIEWER_OUT: ${{ runner.temp }}/private-chat-viewer-preview
