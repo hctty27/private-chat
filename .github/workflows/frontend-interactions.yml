@@ -51,6 +51,56 @@ jobs:
           name: synthetic-connection-status-preview
           path: ${{ runner.temp }}/private-chat-connection-preview/*.png
           if-no-files-found: warn
+      - name: Verify compact chat media and quote design
+        env:
+          PRIVATE_CHAT_MEDIA_OUT: ${{ runner.temp }}/private-chat-compact-media-preview
+          PRIVATE_CHAT_QUOTE_OUT: ${{ runner.temp }}/private-chat-quote-preview
+        run: |
+          python -u scripts/test-compact-media-browser.py
+          python -u scripts/test-message-quote-browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-compact-chat-preview
+          path: |
+            ${{ runner.temp }}/private-chat-compact-media-preview/*.png
+            ${{ runner.temp }}/private-chat-quote-preview/*.png
+          if-no-files-found: warn
+      - name: Verify ordinary file cards and exact native attachment actions
+        env:
+          PRIVATE_CHAT_MEDIA_OUT: ${{ runner.temp }}/private-chat-file-preview
+        run: python -u scripts/test-file-card-browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-ordinary-file-preview
+          path: ${{ runner.temp }}/private-chat-file-preview/*.png
+          if-no-files-found: warn
+      - name: Test actual image gestures and video playback
+        env:
+          PRIVATE_CHAT_VIEWER_OUT: ${{ runner.temp }}/private-chat-viewer-preview
+        run: |
+          command -v ffmpeg >/dev/null || sudo apt-get install -y ffmpeg
+          npm exec vite -- --host 127.0.0.1 --port 4176 --strictPort > /tmp/private-chat-media-vite.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:4176/scripts/media-viewer-fixture.html >/dev/null; then break; fi
+            sleep 1
+          done
+          python -u scripts/test-media-viewer-browser.py
+          # Use the runner's full Chrome when available for proprietary H.264.
+          if command -v google-chrome >/dev/null; then
+            PRIVATE_CHAT_CHROMIUM_BIN="$(command -v google-chrome)" python -u scripts/test-media-resume-browser.py
+          else
+            python -u scripts/test-media-resume-browser.py
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-immersive-viewer-preview
+          path: ${{ runner.temp }}/private-chat-viewer-preview/*.png
+          if-no-files-found: warn
       - name: Verify connection status, native chat reconnect and queue
         run: python -u scripts/test-connection-status-browser.py
       - name: Test actual desktop and mobile message gestures
@@ -80,25 +130,6 @@ jobs:
           name: synthetic-touch-scroll-traces
           path: ${{ runner.temp }}/private-chat-touch-traces/
           if-no-files-found: warn
-      - name: Test actual image gestures and video playback
-        env:
-          PRIVATE_CHAT_VIEWER_OUT: ${{ runner.temp }}/private-chat-viewer-preview
-        run: |
-          command -v ffmpeg >/dev/null || sudo apt-get install -y ffmpeg
-          npm exec vite -- --host 127.0.0.1 --port 4176 --strictPort > /tmp/private-chat-media-vite.log 2>&1 &
-          server=$!
-          trap 'kill "$server" 2>/dev/null || true' EXIT
-          for i in {1..30}; do
-            if curl --fail --silent http://127.0.0.1:4176/scripts/media-viewer-fixture.html >/dev/null; then break; fi
-            sleep 1
-          done
-          python -u scripts/test-media-viewer-browser.py
-          # Use the runner's full Chrome when available for proprietary H.264.
-          if command -v google-chrome >/dev/null; then
-            PRIVATE_CHAT_CHROMIUM_BIN="$(command -v google-chrome)" python -u scripts/test-media-resume-browser.py
-          else
-            python -u scripts/test-media-resume-browser.py
-          fi
       - uses: actions/upload-artifact@v4
         if: success()
         with:

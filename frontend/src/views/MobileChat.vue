@@ -93,7 +93,7 @@
             >
               <div
                   class="bubble"
-                  :class="[bubbleType(message), { 'visual-media': isStandaloneVisualMedia(message), 'voice-media': isStandaloneVoiceMessage(message), 'message-context-target': messageContext.available(message) }]"
+                  :class="[bubbleType(message), { 'visual-media': isStandaloneVisualMedia(message) || message.msgType === 3, 'voice-media': isStandaloneVoiceMessage(message), 'message-context-target': messageContext.available(message) }]"
                   :tabindex="messageContext.available(message) ? 0 : undefined"
                   :aria-haspopup="messageContext.available(message) ? 'menu' : undefined"
                   :aria-keyshortcuts="messageContext.available(message) ? 'Shift+F10 ContextMenu' : undefined"
@@ -102,12 +102,7 @@
                   @contextmenu="messageContext.contextMenu($event, message)"
                   @keydown="messageContext.keydown($event, message)"
                 >
-                <MessageReplyQuote
-                  v-if="message.replyTo"
-                  :reply="message.replyTo"
-                  :sender-name="replySenderName(message.replyTo.senderId)"
-                  @jump="jumpToReply(message.replyTo.messageId)"
-                />
+
                 <template v-if="message.msgType === 1"><span class="message-text">{{ message.content }}</span></template>
                 <template v-else-if="message.msgType === 4"><span class="emoji-big">{{ message.content }}</span></template>
                 <MediaMessageCard
@@ -118,25 +113,15 @@
                   @retry="retryMessageByClientId(message.clientMsgId)"
                   @cancel="cancelUploadByClientId(message.clientMsgId)"
                 />
-                <template v-else-if="message.msgType === 3 && message.fileUrl">
-                  <a
-                    :href="message.fileUrl ?? undefined"
-                    :target="isIOS ? '_self' : '_blank'"
-                    :download="isIOS ? undefined : ''"
-                    class="file-link"
-                    @click.stop
-                  >
-                    📎 {{ message.fileName }}
-                    <small>{{ fmtSize(message.fileSize!) }}</small>
-                  </a>
-                </template>
-                <template v-else-if="isPendingMediaMessage(message)">
-                  <div class="media-fallback">
-                    <span>{{ pendingMediaText(message) }}</span>
-                    <small v-if="message.msgType === 3 && message.fileSize">{{ fmtSize(message.fileSize!) }}</small>
-                  </div>
-                </template>
+                <FileMessageCard v-else-if="message.msgType === 3" :message="message" :ios="isIOS" />
               </div>
+              <MessageReplyQuote
+                v-if="message.replyTo"
+                :reply="message.replyTo"
+                :sender-name="replySenderName(message.replyTo.senderId)"
+                :source="replySources.get(message.replyTo.messageId)"
+                @jump="jumpToReply(message.replyTo.messageId)"
+              />
               <div v-if="shouldShowMessageStatus(index) && !hasInlineMediaStatus(message)" class="read-tag">
                 <MessageStatusIndicator
                   :status="message.localStatus"
@@ -277,7 +262,7 @@ import { useChatComposer } from '../composables/useChatComposer'
 import { useChatAttachments } from '../composables/useChatAttachments'
 import { useChatMessageUi } from '../composables/useChatMessageUi'
 import { useMobileChatHistory, type MobileChatUiState, type MobileOverlayKind } from '../composables/useMobileChatHistory'
-import { formatChatTime as fmtChatTime, formatFileSize as fmtSize } from '../utils/time'
+import { formatChatTime as fmtChatTime } from '../utils/time'
 import { formatContactPresence } from '../utils/presence'
 import type { MessageAction } from '../utils/messageActions'
 import { useMessageContextMenu } from '../composables/useMessageContextMenu'
@@ -286,6 +271,7 @@ import { updateMobileKeyboardState, type MobileKeyboardState } from '../utils/mo
 import ContactList from '../components/ContactList.vue'
 import MediaPreview from '../components/MediaPreview.vue'
 import MediaMessageCard from '../components/MediaMessageCard.vue'
+import FileMessageCard from '../components/FileMessageCard.vue'
 import { useChatMediaGallery } from '../composables/useChatMediaGallery'
 import { useConversationScrollMemory } from '../composables/useConversationScrollMemory'
 import VoiceRecorderButton from '../components/VoiceRecorderButton.vue'
@@ -306,6 +292,7 @@ const IncomingCallOverlay = defineAsyncComponent(() => import('../components/Inc
 const VoiceCallOverlay = defineAsyncComponent(() => import('../components/VoiceCallOverlay.vue'))
 
 const chatStore = useChatStore()
+const replySources = computed(() => new Map(chatStore.messages.map(message => [message.id, message])))
 const callStore = useCallStore()
 const userStore = useUserStore()
 const router = useRouter()
@@ -358,12 +345,10 @@ const {
   showTimeByIndex,
   isLastSelfMessage,
   shouldShowMessageStatus,
-  isPendingMediaMessage,
   isRichMediaMessage,
   isStandaloneVisualMedia,
   isStandaloneVoiceMessage,
   hasInlineMediaStatus,
-  pendingMediaText,
   bubbleType,
 } = useChatMessageUi(uid)
 
@@ -826,10 +811,6 @@ body.mobile-chat-viewport { position: fixed; inset: 0; }
 .bubble.voice-media { padding-top: 0; padding-bottom: 0; padding-left: 10px; padding-right: 10px; }
 .message-text { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
 .emoji-big { font-size: 52px; line-height: 1.2; }
-.file-link { color: #576b95; font-size: 14px; text-decoration: none; display: block; }
-.file-link small { display: block; color: #999; font-size: 12px; }
-.media-fallback { min-width: 120px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,0.45); color: #576b95; font-size: 14px; }
-.media-fallback small { display: block; margin-top: 2px; color: #999; font-size: 12px; }
 .read-tag { margin-top: 2px; padding-right: 4px; }
 .new-message-entry { position: absolute; right: 16px; bottom: calc(var(--composer-height, 70px) + 12px); z-index: 20; }
 .empty-tip { display: flex; align-items: center; justify-content: center; height: 100%; color: #999; font-size: 14px; }

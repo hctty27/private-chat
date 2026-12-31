@@ -30,3 +30,14 @@ export function toMessageReply(message: Message): MessageReply {
     fileName: message.fileName,
   }
 }
+
+/** A quote can reference only a locally known message in the active
+ * conversation. Unknown/deleted/history-unloaded media uses a stable icon
+ * instead of guessing a file URL or fetching original media. */
+export function messageReplyThumbnail(reply: MessageReply, source?: Message) {
+  if (!source || source.id !== reply.messageId || source.senderId !== reply.senderId
+    || source.msgType !== reply.msgType || (reply.msgType !== 2 && reply.msgType !== 5)
+    || !Number.isSafeInteger(source.fileId) || !source.fileId || source.fileId <= 0
+    || source.thumbnailAvailable !== true) return ''
+  return `/api/files/${source.fileId}/thumbnail`
+}

@@ -90,12 +90,22 @@ def exercise(browser,engine,video,mime,mobile):
     expect(page.locator('.media-thumbnail')).to_have_count(0)
     assert '/api/files/1/original' not in hits
     page.screenshot(path=str(OUT/(engine+('-mobile' if mobile else '-desktop')+'-image.png')),animations='disabled')
+    if mobile:
+        expect(page.locator('.media-toolbar')).to_be_hidden()
+        page.locator('.media-img').click()
+        page.get_by_role('button',name='更多操作').click()
     page.get_by_role('button',name='查看原图').click()
     expect(page.locator('.media-img')).to_have_attribute('src','/api/files/1/original')
     page.locator('.media-img').evaluate('(e)=>e.decode()')
-    page.get_by_role('button',name='放大图片').click()
-    expect(page.locator('.media-img')).not_to_have_css('transform','matrix(1, 0, 0, 1, 0, 0)')
-    page.get_by_role('button',name='恢复初始比例').click()
+    if mobile:
+        page.locator('.media-img').dblclick()
+        expect(page.locator('.media-img')).to_have_css('transform','matrix(2, 0, 0, 2, 0, 0)')
+        page.locator('.media-img').dblclick()
+        expect(page.locator('.media-img')).to_have_css('transform','matrix(1, 0, 0, 1, 0, 0)')
+    else:
+        page.get_by_role('button',name='放大图片').click()
+        expect(page.locator('.media-img')).not_to_have_css('transform','matrix(1, 0, 0, 1, 0, 0)')
+        page.get_by_role('button',name='恢复初始比例').click()
     original_history=page.evaluate('history.length')
     if mobile:pointer_swipe(page,'.image-stage',.8,.45,.2,.45,engine,context)
     else:page.keyboard.press('ArrowRight')
@@ -136,11 +146,22 @@ def exercise(browser,engine,video,mime,mobile):
         assert response==[206,32],response
     assert ranges, 'expected video Range support and 206 responses'
     print('  native Range observed: '+str(native_range),flush=True)
+    if mobile:
+        expect(page.locator('.immersive-playback')).to_be_hidden()
+        media.click()
+        expect(page.locator('.immersive-playback')).to_be_visible()
+        page.screenshot(path=str(OUT/(engine+'-mobile-video-controls.png')),animations='disabled')
+        page.get_by_role('button',name='暂停视频').click()
+        page.wait_for_function("()=>document.querySelector('video')?.paused")
+        page.get_by_role('button',name='播放视频').click()
+        page.get_by_role('button',name='更多操作').click()
     page.get_by_label('播放速度').select_option('1.5')
     assert media.evaluate('e=>e.playbackRate')==1.5
     media.evaluate('(e)=>{e.currentTime=3}')
     page.wait_for_function("()=>document.querySelector('video')?.currentTime>=3")
+    if mobile:media.click()
     page.screenshot(path=str(OUT/(engine+('-mobile' if mobile else '-desktop')+'-video.png')),animations='disabled')
+    if mobile:media.click()
     page.get_by_role('button',name='下一项').click()
     expect(page.locator('#selected')).to_have_text('video-4')
     expect(page.get_by_role('alert')).to_be_visible(timeout=15000)

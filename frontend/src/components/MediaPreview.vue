@@ -1,9 +1,9 @@
 <template>
   <Teleport to="body">
     <Transition name="fade">
-      <div v-if="visible" ref="overlay" class="media-overlay" :class="{ 'image-preview': current.type === 'image' }"
-        role="dialog" aria-modal="true" aria-label="媒体预览" @click.self="close">
-        <div class="media-toolbar">
+      <div v-if="visible" ref="overlay" class="media-overlay" :class="{ 'image-preview': current.type === 'image', immersive: mobileViewer }"
+        tabindex="-1" role="dialog" aria-modal="true" aria-label="媒体预览" @click.self="close">
+        <div v-show="!mobileViewer || controlsVisible || videoError || imageError" class="media-toolbar">
           <div class="media-title">
             <span v-if="collection.length > 1" class="media-count" aria-live="polite">{{ activeIndex + 1 }} / {{ collection.length }}</span>
             <span v-if="current.fileName" class="media-filename">{{ current.fileName }}</span>
@@ -44,12 +44,12 @@
 
         <div v-else :key="mediaKey + ':video'" ref="videoStage" class="video-stage"
           @pointerdown="onVideoPointerDown" @pointermove="onVideoPointerMove"
-          @pointerup="onVideoPointerUp" @pointercancel="videoGesture = null">
+          @pointerup="onVideoPointerUp" @pointercancel="videoGesture = null" @click.self="onVideoTap">
           <video ref="videoEl" :src="current.url" :poster="current.posterUrl || current.thumbnailUrl || undefined"
             class="media-content media-video" :class="{ rotated: rotation % 180 !== 0 }"
-            :style="{ transform: 'rotate(' + rotation + 'deg)' }" controls playsinline webkit-playsinline
-            preload="metadata" @loadedmetadata="onVideoMetadata" @error="onVideoError" @playing="playBlocked = false"
-            @timeupdate="rememberVideoPosition" @seeking="rememberVideoPosition" @ratechange="rememberVideoPosition" @play="onVideoPlay" @pause="onVideoPause" @click.stop />
+            :style="{ transform: 'rotate(' + rotation + 'deg)' }" :controls="!mobileViewer" playsinline webkit-playsinline
+            preload="metadata" @loadedmetadata="onVideoMetadata" @error="onVideoError" @playing="playBlocked = false; videoPaused = false" @ended="videoPaused = true; controlsVisible = true"
+            @timeupdate="rememberVideoPosition" @seeking="rememberVideoPosition" @ratechange="rememberVideoPosition" @play="onVideoPlay" @pause="onVideoPause" @click.stop="onVideoTap" />
           <div v-if="videoError" class="media-error" role="alert" @pointerdown.stop @click.stop>
             <p>视频无法播放或连接已失效</p>
             <button type="button" @click="retryVideo">重新连接并继续</button>
@@ -58,25 +58,33 @@
           <button v-else-if="playBlocked" class="media-play-fallback" type="button" aria-label="播放视频" @pointerdown.stop @click.stop="attemptPlay">▶ 播放</button>
         </div>
 
-        <button v-if="canPrevious" type="button" class="media-nav media-prev" aria-label="上一项" @click.stop="navigate(-1)">‹</button>
-        <button v-if="canNext" type="button" class="media-nav media-next" aria-label="下一项" @click.stop="navigate(1)">›</button>
+        <button v-if="canPrevious" v-show="!mobileViewer || controlsVisible" type="button" class="media-nav media-prev" aria-label="上一项" @click.stop="navigate(-1)">‹</button>
+        <button v-if="canNext" v-show="!mobileViewer || controlsVisible" type="button" class="media-nav media-next" aria-label="下一项" @click.stop="navigate(1)">›</button>
 
-        <div v-if="current.type === 'image' && (loaded || thumbnailLoaded) && !imageError" class="media-bottom zoom-controls" @click.stop>
-          <button type="button" aria-label="缩小图片" :disabled="zoom.scale <= 1" @click="stepZoom(1 / 1.5)">−</button>
-          <button type="button" aria-label="恢复初始比例" @click="resetZoom">{{ zoom.scale.toFixed(1) }}×</button>
-          <button type="button" aria-label="放大图片" :disabled="zoom.scale >= 5" @click="stepZoom(1.5)">＋</button>
-          <button type="button" class="detail-button" @click="showOriginal">{{ hasRendition && !original ? '查看原图' : '查看细节' }}</button>
-          <a :href="current.url" target="_blank" rel="noopener noreferrer" download aria-label="保存原图">保存</a>
+        <div v-if="mobileViewer && current.type === 'video' && !videoError" v-show="controlsVisible" class="immersive-playback" @click.stop @pointerdown.stop>
+          <button type="button" :aria-label="videoPaused ? '播放视频' : '暂停视频'" @click="toggleVideoPlayback">{{ videoPaused ? '▶' : 'Ⅱ' }}</button>
+          <span>{{ durationLabel(videoElapsed) }}</span>
+          <input type="range" aria-label="播放进度" min="0" :max="videoDuration || 1" step="0.1" :value="videoElapsed" @input="seekVideo" />
+          <span>{{ durationLabel(videoDuration) }}</span>
         </div>
-        <div v-else-if="current.type === 'video' && !videoError" class="media-bottom video-controls" @click.stop @pointerdown.stop>
-          <label class="speed-label">倍速
+        <div v-if="current.type === 'image' && (loaded || thumbnailLoaded) && !imageError" v-show="!mobileViewer || controlsVisible" class="media-bottom zoom-controls" @click.stop>
+          <button v-if="!mobileViewer" type="button" aria-label="缩小图片" :disabled="zoom.scale <= 1" @click="stepZoom(1 / 1.5)">−</button>
+          <button v-if="!mobileViewer" type="button" aria-label="恢复初始比例" @click="resetZoom">{{ zoom.scale.toFixed(1) }}×</button>
+          <button v-if="!mobileViewer" type="button" aria-label="放大图片" :disabled="zoom.scale >= 5" @click="stepZoom(1.5)">＋</button>
+          <button v-if="!mobileViewer || moreVisible" type="button" class="detail-button" @click="showOriginal">{{ hasRendition && !original ? '查看原图' : '查看细节' }}</button>
+          <a v-if="!mobileViewer || moreVisible" :href="current.url" target="_blank" rel="noopener noreferrer" download aria-label="保存原图">保存</a>
+          <button v-if="mobileViewer" type="button" aria-label="更多操作" :aria-expanded="moreVisible" @click="moreVisible = !moreVisible">···</button>
+        </div>
+        <div v-else-if="current.type === 'video' && !videoError" v-show="!mobileViewer || controlsVisible" class="media-bottom video-controls" @click.stop @pointerdown.stop>
+          <label v-if="!mobileViewer || moreVisible" class="speed-label">倍速
             <select aria-label="播放速度" v-model.number="playbackRate" @change="changePlaybackRate">
               <option v-for="speed in [0.5, 1, 1.25, 1.5, 2]" :key="speed" :value="speed">{{ speed }}×</option>
             </select>
           </label>
-          <button type="button" @click="rotation = (rotation + 90) % 360">旋转</button>
-          <button type="button" @click="toggleFullscreen">全屏</button>
-          <a :href="current.url" target="_blank" rel="noopener noreferrer" download>保存</a>
+          <button v-if="!mobileViewer || moreVisible" type="button" @click="rotation = (rotation + 90) % 360">旋转</button>
+          <button v-if="!mobileViewer || moreVisible" type="button" @click="toggleFullscreen">全屏</button>
+          <a v-if="!mobileViewer || moreVisible" :href="current.url" target="_blank" rel="noopener noreferrer" download>保存</a>
+          <button v-if="mobileViewer" type="button" aria-label="更多操作" :aria-expanded="moreVisible" @click="moreVisible = !moreVisible">···</button>
         </div>
       </div>
     </Transition>
@@ -117,6 +125,21 @@ const thumbnailError = ref(false)
 const imageError = ref(false)
 const videoError = ref(false)
 const playBlocked = ref(false)
+const mobileViewer = ref(window.matchMedia?.('(pointer: coarse), (max-width: 600px)').matches ?? false)
+const controlsVisible = ref(false)
+const moreVisible = ref(false)
+const videoPaused = ref(true)
+const videoElapsed = ref(0)
+const videoDuration = ref(0)
+let videoTapSuppressedUntil = 0
+let imageControlTimer: ReturnType<typeof setTimeout> | undefined
+function toggleControls() { controlsVisible.value = !controlsVisible.value; if (!controlsVisible.value) moreVisible.value = false }
+function durationLabel(value: number) { const seconds = Math.max(0, Math.floor(value || 0)); return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0') }
+function toggleVideoPlayback() { const video = videoEl.value; if (!video) return; if (video.paused) void attemptPlay(); else video.pause() }
+function seekVideo(event: Event) { const video = videoEl.value; if (!video) return; const time = Number((event.target as HTMLInputElement).value); if (Number.isFinite(time)) { video.currentTime = time; videoElapsed.value = time } }
+function onVideoTap() { if (mobileViewer.value && Date.now() >= videoTapSuppressedUntil) toggleControls() }
+function cancelImageControlTimer() { if (imageControlTimer !== undefined) clearTimeout(imageControlTimer); imageControlTimer = undefined }
+
 const rotation = ref(0)
 const playbackRate = ref(1)
 const closeButton = ref<HTMLButtonElement | null>(null)
@@ -253,14 +276,18 @@ function onPointerUp(event: PointerEvent) {
   if (pointers.size) return
   tapStart = null
   if (isTap && start) {
-    if (start.background) close()
+    if (start.background) { if (mobileViewer.value) toggleControls(); else close() }
     else if ((loaded.value || thumbnailLoaded.value) && !imageError.value) {
       const now = Date.now()
       if (lastTap && now - lastTap.time <= 320 && Math.hypot(point.x - lastTap.point.x, point.y - lastTap.point.y) <= 28) {
+        cancelImageControlTimer()
         if (zoom.value.scale > 1) resetZoom()
         else zoom.value = zoomImageAt(zoom.value, 2, point, point, geometry())
         lastTap = null
-      } else lastTap = { point, time: now }
+      } else {
+        lastTap = { point, time: now }
+        if (mobileViewer.value) { cancelImageControlTimer(); imageControlTimer = setTimeout(() => { imageControlTimer = undefined; toggleControls() }, 330) }
+      }
     }
   } else {
     lastTap = null
@@ -292,6 +319,7 @@ function stepZoom(factor: number) {
   rebaseGesture()
 }
 function onResize() {
+  mobileViewer.value = window.matchMedia?.('(pointer: coarse), (max-width: 600px)').matches ?? false
   clearGestures()
   updateDisplaySize()
   zoom.value = clampImageTransform(zoom.value, geometry())
@@ -328,7 +356,7 @@ function onVideoPointerDown(event: PointerEvent) {
   if (videoGesture) { videoGesture = null; return }
   const bounds = videoEl.value?.getBoundingClientRect()
   // Keep native timeline, volume and fullscreen controls in the lower band.
-  if (event.target === videoEl.value && bounds && event.clientY > bounds.bottom - 68) return
+  if (!mobileViewer.value && event.target === videoEl.value && bounds && event.clientY > bounds.bottom - 68) return
   videoGesture = { id: event.pointerId, x: event.clientX, y: event.clientY }
 }
 function onVideoPointerMove(event: PointerEvent) {
@@ -339,6 +367,7 @@ function onVideoPointerUp(event: PointerEvent) {
   if (!videoGesture || videoGesture.id !== event.pointerId) return
   const start = videoGesture
   videoGesture = null
+  if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 20) videoTapSuppressedUntil = Date.now() + 450
   completeSwipe(event.clientX - start.x, event.clientY - start.y, videoStage.value?.clientWidth || 0, videoStage.value?.clientHeight || 0)
 }
 async function attemptPlay() {
@@ -354,16 +383,17 @@ async function attemptPlay() {
   }
 }
 function onVideoPlay(event: Event) {
-  if (event.target === videoEl.value) wantedPlayback = true
+  if (event.target === videoEl.value) { wantedPlayback = true; videoPaused.value = false }
 }
 function onVideoPause(event: Event) {
   const video = videoEl.value
-  if (video && event.target === video && !releasedVideos.has(video) && !video.error && !pendingVideoRestore) wantedPlayback = false
+  if (video && event.target === video && !releasedVideos.has(video) && !video.error && !pendingVideoRestore) { wantedPlayback = false; videoPaused.value = true }
 }
 function rememberVideoPosition() {
   const video = videoEl.value
   if (!video || pendingVideoRestore) return
-  if (Number.isFinite(video.currentTime)) videoPosition = video.currentTime
+  if (Number.isFinite(video.currentTime)) videoElapsed.value = videoPosition = video.currentTime
+  if (Number.isFinite(video.duration)) videoDuration.value = video.duration
   playbackRate.value = video.playbackRate || 1
 }
 function changePlaybackRate() {
@@ -373,6 +403,7 @@ function onVideoMetadata(event: Event) {
   const video = videoEl.value
   if (!video || event.target !== video || releasedVideos.has(video) || closing) return
   videoError.value = false
+  if (Number.isFinite(video.duration)) videoDuration.value = video.duration
   if (pendingVideoRestore) {
     pendingVideoRestore = false
     try { video.currentTime = Number.isFinite(video.duration) ? Math.min(resumeTime, Math.max(0, video.duration - 0.05)) : resumeTime } catch { /* fallback start */ }
@@ -417,6 +448,7 @@ async function toggleFullscreen() {
   if (!video) return
   try {
     if (document.fullscreenElement) await document.exitFullscreen?.()
+    else if (mobileViewer.value && overlay.value?.requestFullscreen) await overlay.value.requestFullscreen()
     else if (video.requestFullscreen) await video.requestFullscreen()
     else video.webkitEnterFullscreen?.()
   } catch { /* native video fullscreen control remains available */ }
@@ -427,7 +459,7 @@ function releaseVideo(video: HTMLVideoElement | null = previousVideo) {
   // Removing the source before Vue replaces/unmounts the node terminates
   // outstanding media fetches and frees the decoder immediately.
   try { video.pause(); video.removeAttribute('src'); video.removeAttribute('poster'); video.load() } catch { /* already detached */ }
-  if (document.fullscreenElement === video) void document.exitFullscreen?.().catch(() => undefined)
+  if (document.fullscreenElement === video || document.fullscreenElement === overlay.value) void document.exitFullscreen?.().catch(() => undefined)
 }
 function navigate(delta: -1 | 1) {
   const item = collection.value[activeIndex.value + delta]
@@ -436,6 +468,7 @@ function navigate(delta: -1 | 1) {
 function close() {
   if (closing) return
   closing = true
+  cancelImageControlTimer()
   clearGestures()
   releaseVideo()
   emit('close')
@@ -449,18 +482,27 @@ function restoreBodyOverflow() {
 function onKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape') { event.preventDefault(); close(); return }
   if (event.key === 'Tab' && overlay.value) {
-    const controls = Array.from(overlay.value.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], select:not([disabled]), video[controls]')).filter(el => el.getClientRects().length > 0)
+    if (mobileViewer.value && !controlsVisible.value && !videoError.value && !imageError.value) { event.preventDefault(); controlsVisible.value = true; void nextTick(() => closeButton.value?.focus({ preventScroll: true })); return }
+    const controls = Array.from(overlay.value.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], select:not([disabled]), input:not([disabled]), video[controls]')).filter(el => el.getClientRects().length > 0)
     const first = controls[0], last = controls[controls.length - 1]
     if (first && last && (event.shiftKey && (document.activeElement === first || !overlay.value.contains(document.activeElement)) || !event.shiftKey && (document.activeElement === last || !overlay.value.contains(document.activeElement)))) {
       event.preventDefault(); (event.shiftKey ? last : first).focus({ preventScroll: true })
     }
     return
   }
+  if (mobileViewer.value && current.value.type === 'video' && (event.key === ' ' || event.key === 'Spacebar') && (event.target === overlay.value || event.target === videoEl.value)) { event.preventDefault(); controlsVisible.value = true; toggleVideoPlayback(); return }
   if (event.target === videoEl.value || event.target instanceof HTMLSelectElement || event.target instanceof HTMLInputElement) return
   if (event.key === 'ArrowLeft' && canPrevious.value) { event.preventDefault(); navigate(-1) }
   else if (event.key === 'ArrowRight' && canNext.value) { event.preventDefault(); navigate(1) }
 }
 function resetMediaState() {
+  cancelImageControlTimer()
+  controlsVisible.value = false
+  moreVisible.value = false
+  videoPaused.value = true
+  videoElapsed.value = 0
+  videoDuration.value = 0
+  videoTapSuppressedUntil = 0
   clearGestures()
   resetZoom()
   loaded.value = false
@@ -506,7 +548,7 @@ watch(() => props.visible, async visible => {
     previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
     document.body.style.overflow = 'hidden'
     await nextTick()
-    if (props.visible) closeButton.value?.focus({ preventScroll: true })
+    if (props.visible) { if (mobileViewer.value) overlay.value?.focus({ preventScroll: true }); else closeButton.value?.focus({ preventScroll: true }) }
   } else {
     document.removeEventListener('keydown', onKeydown)
     window.removeEventListener('resize', onResize)
@@ -517,6 +559,7 @@ watch(() => props.visible, async visible => {
 }, { immediate: true })
 onUnmounted(() => {
   ++revision
+  cancelImageControlTimer()
   clearGestures()
   window.removeEventListener('resize', onResize)
   document.removeEventListener('keydown', onKeydown)
@@ -586,4 +629,18 @@ onUnmounted(() => {
   .media-nav { width: 44px; height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { .fade-enter-active, .fade-leave-active { transition: none; } }
+.media-overlay.immersive { padding: 0; background: #000; outline: none; }
+.immersive .media-toolbar { top: max(env(safe-area-inset-top), 10px); }
+.immersive .media-filename { display: none; }
+.immersive .media-count { background: transparent; font-variant-numeric: tabular-nums; }
+.immersive .media-close { background: rgba(0,0,0,.40); border: none; box-shadow: none; }
+.immersive .media-img, .immersive .media-thumbnail, .immersive .media-video { border-radius: 0; }
+.immersive .video-stage { padding: 0; }
+.immersive .media-nav { background: rgba(0,0,0,.42); border: none; box-shadow: none; }
+.immersive .media-bottom { left: auto; right: max(12px,env(safe-area-inset-right)); transform: none; border: 0; background: rgba(24,24,24,.88); backdrop-filter: none; }
+.immersive .video-controls { bottom: max(72px,calc(env(safe-area-inset-bottom) + 64px)); }
+.immersive-playback { position: absolute; left: 10px; right: 10px; bottom: max(12px,env(safe-area-inset-bottom)); z-index: 4; display: flex; align-items: center; gap: 8px; background: rgba(13,13,13,.84); border-radius: 18px; padding: 4px 10px; color: white; font-size: 12px; font-variant-numeric: tabular-nums; }
+.immersive-playback button { width: 40px; height: 44px; flex-shrink:0; border:0; background: transparent; color:white; font-size:18px; }
+.immersive-playback input { min-width: 0; flex:1; accent-color: white; height:40px; cursor:pointer; }
+.immersive .media-bottom button[aria-label="更多操作"] { font-size: 22px; }
 </style>

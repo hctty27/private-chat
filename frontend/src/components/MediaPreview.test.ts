@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import MediaPreview from './MediaPreview.vue'
@@ -183,5 +183,38 @@ describe('MediaPreview gallery and progressive images', () => {
     pointer(stage, 'pointermove', 1, 205, 245)
     pointer(stage, 'pointerup', 1, 205, 245)
     expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+})
+
+
+describe('immersive mobile viewer', () => {
+  it('hides chrome by default, toggles after tap, and keeps a double tap zoom-only', async () => {
+    const previous = window.matchMedia
+    window.matchMedia = (() => ({ matches: true })) as typeof window.matchMedia
+    vi.useFakeTimers()
+    try {
+      mounted = setup()
+      const { stage, image } = mounted
+      await nextTick()
+      const toolbar = document.querySelector<HTMLElement>('.media-toolbar')!
+      expect(toolbar.style.display).toBe('none')
+      pointer(image, 'pointerdown', 1, 200, 300)
+      pointer(stage, 'pointerup', 1, 200, 300)
+      await vi.advanceTimersByTimeAsync(340)
+      await nextTick()
+      expect(toolbar.style.display).not.toBe('none')
+      ;(document.querySelector('[aria-label="更多操作"]') as HTMLButtonElement).click()
+      await nextTick()
+      expect(document.querySelector('.detail-button')).not.toBeNull()
+      for (let i = 0; i < 2; i++) {
+        pointer(image, 'pointerdown', 1, 200, 300)
+        pointer(stage, 'pointerup', 1, 200, 300)
+      }
+      await vi.advanceTimersByTimeAsync(340)
+      await nextTick()
+      expect(image.style.transform).toContain('scale(2)')
+      expect(toolbar.style.display).not.toBe('none')
+      expect(mounted.wrapper.emitted('close')).toBeUndefined()
+    } finally { mounted?.wrapper.unmount(); mounted = undefined; window.matchMedia = previous; vi.useRealTimers() }
   })
 })

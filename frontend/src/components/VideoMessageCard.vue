@@ -45,7 +45,7 @@ watch(() => props.posterUrl, () => {
 <style scoped>
 .video-card {
   display: block;
-  width: min(var(--media-width, 240px), 60vw);
+  width: 100%;
   max-width: 100%;
   padding: 0;
   overflow: hidden;
@@ -79,6 +79,8 @@ watch(() => props.posterUrl, () => {
 }
 
 .video-poster img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   display: block;
@@ -103,8 +105,8 @@ watch(() => props.posterUrl, () => {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 48px;
-  height: 48px;
+  width: min(40px, 76%);
+  aspect-ratio: 1;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -132,11 +134,11 @@ watch(() => props.posterUrl, () => {
 .video-duration {
   position: absolute;
   z-index: 2;
-  bottom: 8px;
-  right: 8px;
+  bottom: 5px;
+  right: 5px;
   background: rgba(0,0,0,.65);
   border-radius: 6px;
-  padding: 3px 6px;
+  padding: 2px 5px;
   color: #fff;
   font: 12px/1.2 system-ui, sans-serif;
   font-variant-numeric: tabular-nums;

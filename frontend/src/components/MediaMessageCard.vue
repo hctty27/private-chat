@@ -116,8 +116,15 @@ const cardEl = ref<HTMLElement | null>(null)
 const near = useNearMediaViewport(cardEl)
 const metadata = computed(() => props.message as Message & MediaMetadata)
 const frameStyle = computed(() => {
-  const frame = mediaFrame(metadata.value, props.message.msgType === 5, 1000)
-  return { '--media-width': frame.width + 'px', '--media-ratio': String(frame.ratio) }
+  const video = props.message.msgType === 5
+  const desktop = mediaFrame(metadata.value, video, 1000, false)
+  const mobile = mediaFrame(metadata.value, video, 1000, true)
+  return {
+    '--desktop-media-width': desktop.width + 'px',
+    '--desktop-media-ratio': String(desktop.ratio),
+    '--mobile-media-width': mobile.width + 'px',
+    '--mobile-media-ratio': String(mobile.ratio),
+  }
 })
 const duration = computed(() => mediaDuration(metadata.value.mediaDurationMs))
 const imageEl = ref<HTMLImageElement | null>(null)
@@ -216,10 +223,17 @@ watch([imageSrc, near], async () => {
   -webkit-tap-highlight-color: transparent;
 }
 
+.media-message-card.image,
+.media-message-card.video {
+  --media-width: var(--desktop-media-width);
+  --media-ratio: var(--desktop-media-ratio);
+  width: min(var(--media-width), 60vw);
+}
+
 .image-card,
 .video-pending {
   display: block;
-  width: min(var(--media-width, 220px), 60vw);
+  width: 100%;
   max-width: 100%;
   padding: 0;
   overflow: hidden;
@@ -256,6 +270,8 @@ watch([imageSrc, near], async () => {
 }
 
 .image-shell img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   display: block;
@@ -450,9 +466,10 @@ watch([imageSrc, near], async () => {
 }
 
 @media (max-width: 767px) {
-  .image-card,
-  .video-pending {
-    width: min(68vw, 240px, 56dvh);
+  .media-message-card.image,
+  .media-message-card.video {
+    --media-width: var(--mobile-media-width);
+    --media-ratio: var(--mobile-media-ratio);
   }
 
   .audio-pending {

@@ -40,11 +40,11 @@ export function useChatMessageUi(uid: Ref<number>) {
   }
 
   function isStandaloneVisualMedia(message: Pick<Message, 'msgType' | 'replyToMessageId'>) {
-    return (message.msgType === 2 || message.msgType === 5) && !message.replyToMessageId
+    return (message.msgType === 2 || message.msgType === 5)
   }
 
   function isStandaloneVoiceMessage(message: Pick<Message, 'msgType' | 'replyToMessageId'>) {
-    return message.msgType === 6 && !message.replyToMessageId
+    return message.msgType === 6
   }
 
   function hasInlineMediaStatus(message: Pick<Message, 'msgType' | 'localStatus'>) {
@@ -63,7 +63,7 @@ export function useChatMessageUi(uid: Ref<number>) {
   }
 
   function bubbleType(message: Pick<Message, 'msgType' | 'senderId' | 'replyToMessageId'>) {
-    if (message.msgType === 4 && !message.replyToMessageId) return 'emoji'
+    if (message.msgType === 4) return 'emoji'
     return message.senderId === uid.value ? 'mine' : 'his'
   }
 
