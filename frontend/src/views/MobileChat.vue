@@ -15,7 +15,7 @@
       <div class="chat-head">
         <button class="back tap-target" type="button" aria-label="返回消息列表" @click="requestBack"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14 5-7 7 7 7"/></svg></button>
         <div class="ch-info">
-          <div class="ch-avatar" aria-hidden="true">{{ chatStore.currentContact?.nickname?.[0] }}</div>
+
           <div class="ch-name">{{ chatStore.currentContact?.nickname }}</div>
           <div class="ch-status">{{ chatStore.currentContact ? formatContactPresence(chatStore.currentContact) : '' }}</div>
         </div>
@@ -159,17 +159,16 @@
         @close="closeOverlay('media')"
       />
 
-      <div v-if="emojiOpen" class="emoji-box">
-        <div class="emoji-head">
-          <span>表情</span>
-          <button class="tap-target" type="button" aria-label="关闭表情面板" @click="closeOverlay('emoji')">✕</button>
-        </div>
-        <div class="emoji-list">
-          <button v-for="e in emojiList" :key="e" type="button" @click="addEmoji(e)">{{ e }}</button>
-        </div>
-      </div>
-
       <div ref="inputBarEl" class="input-bar">
+        <div v-if="emojiOpen" class="emoji-box" role="group" aria-label="表情选择">
+          <div class="emoji-head">
+            <span>表情</span>
+            <button class="tap-target" type="button" aria-label="关闭表情面板" @pointerdown="preserveEmojiFocus" @mousedown="preserveEmojiFocus" @click="closeEmojiPicker">✕</button>
+          </div>
+          <div class="emoji-list">
+            <button v-for="e in emojiList" :key="e" type="button" @pointerdown="preserveEmojiFocus" @mousedown="preserveEmojiFocus" @click="addEmoji(e)">{{ e }}</button>
+          </div>
+        </div>
         <ReplyComposerBar
           v-if="replyingTo"
           :message="replyingTo"
@@ -177,7 +176,7 @@
           @cancel="clearReply"
         />
         <div class="input-row">
-          <button class="ibtn tap-target" :class="{ on: emojiOpen }" type="button" aria-label="表情" @click="toggleEmoji"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.8"/><path d="M8.2 13.8c.9 1.3 2.2 1.9 3.8 1.9s3-.6 3.8-1.9"/><path d="M9 9.4h.01M15 9.4h.01" stroke-width="3"/></svg></button>
+          <button class="ibtn tap-target" :class="{ on: emojiOpen }" type="button" :aria-expanded="emojiOpen" aria-label="表情" @pointerdown="preserveEmojiFocus" @mousedown="preserveEmojiFocus" @click="toggleEmoji"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.8"/><path d="M8.2 13.8c.9 1.3 2.2 1.9 3.8 1.9s3-.6 3.8-1.9"/><path d="M9 9.4h.01M15 9.4h.01" stroke-width="3"/></svg></button>
           <VoiceRecorderButton
             @recording-start="prepareVoiceRecording"
             @recorded="onVoiceRecorded"
@@ -259,6 +258,7 @@ import { useChatStore } from '../stores/chat'
 import { useCallStore } from '../stores/call'
 import { useUserStore } from '../stores/user'
 import { useChatScroll, type VirtualListController } from '../composables/useChatScroll'
+import { useComposerPopover } from '../composables/useComposerPopover'
 import { useChatComposer } from '../composables/useChatComposer'
 import { useChatAttachments } from '../composables/useChatAttachments'
 import { useChatMessageUi } from '../composables/useChatMessageUi'
@@ -303,6 +303,7 @@ const inputEl = ref<HTMLTextAreaElement | null>(null)
 const inputBarEl = ref<HTMLElement | null>(null)
 const fileEl = ref<HTMLInputElement | null>(null)
 const emojiOpen = ref(false)
+const { preserveEmojiFocus, closeEmojiPicker } = useComposerPopover({ open: emojiOpen, composer: inputBarEl, list: listEl, input: inputEl, close: () => closeOverlay('emoji') })
 const inputFocused = ref(false)
 const keyboardOpen = ref(false)
 const viewportHeight = ref(0)
@@ -575,8 +576,6 @@ async function applyHistoryState(state: MobileChatUiState) {
     previewVisible.value = false
     attachmentComposer.cancel()
     emojiOpen.value = true
-    inputEl.value?.blur()
-    inputFocused.value = false
     return
   }
   previewVisible.value = false
@@ -631,14 +630,8 @@ async function toggleEmoji() {
     return
   }
 
-  const keepAtEnd = scroll.isNearBottom(160)
   emojiOpen.value = true
-  inputEl.value?.blur()
-  inputFocused.value = false
   await mobileHistory.pushOverlay(contactId, 'emoji')
-  await nextTick()
-  grow()
-  if (keepAtEnd) scroll.scrollToBottom(false)
 }
 
 function closeOverlay(kind: MobileOverlayKind) {

@@ -43,7 +43,7 @@ export function useChatComposer(options: {
 
   function addEmoji(emoji: string) {
     text.value += emoji
-    options.inputEl.value?.focus()
+    options.inputEl.value?.focus({ preventScroll: true })
     nextTick(grow)
   }
 
