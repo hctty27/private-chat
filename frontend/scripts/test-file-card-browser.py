@@ -1,12 +1,30 @@
 """Synthetic ordinary-file chat cards, authentic native download and upload states."""
-import importlib.util, json, os, pathlib, re
+import importlib.util, json, os, pathlib, re, threading, http.server
 from playwright.sync_api import sync_playwright, expect
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("media_fixture",ROOT/"scripts/test-media-scroll-browser.py")
 fixture = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(fixture)
-ORIGIN = fixture.ORIGIN
+# Native Chromium downloads may bypass Playwright route fulfillment (and
+# cancel). Serve the real same-origin file endpoint via loopback HTTP.
+requests=[]
+class FileHandler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path!="/fixture/files/6?ticket=a%2Fb":
+            self.send_error(404); return
+        requests.append(self.path)
+        body=b"synthetic private file"
+        self.send_response(200)
+        self.send_header("Content-Type","application/octet-stream")
+        self.send_header("Content-Disposition",'attachment; filename="fixture.bin"')
+        self.send_header("Content-Length",str(len(body)))
+        self.end_headers();self.wfile.write(body)
+    def log_message(self,*_):pass
+server=http.server.ThreadingHTTPServer(("127.0.0.1",0),FileHandler)
+threading.Thread(target=server.serve_forever,daemon=True).start()
+ORIGIN=fixture.ORIGIN=f"http://127.0.0.1:{server.server_port}"
+
 names = [
     "项目实施方案与验收报告_2026_最终最终最终修订版本_完整文件名不丢失.pdf",
     "测试记录.docx", "项目费用.xlsx", "备份归档.tar.gz", "资料.unknown", "README.txt",
@@ -24,15 +42,11 @@ def run(browser, width, mobile, dark=False):
         device_scale_factor=1)
     page=context.new_page()
     state=fixture.setup(page,ROOT/"dist")
-    file_requests=[]
+    requests.clear()
     pending=[]
     page.route(re.compile(r"/api/messages/2(?:\?.*)?$"),lambda r:r.fulfill(
       content_type="application/json",body=json.dumps({"code":200,"data":{"messages":data,"hasMore":False}})))
-    def download(route):
-        file_requests.append(route.request.url)
-        route.fulfill(content_type="application/octet-stream",body=b"synthetic private file",
-                      headers={"Content-Disposition":'attachment; filename="fixture.bin"'})
-    page.route("**/fixture/files/**",download)
+    page.route("**/fixture/files/**",lambda route:route.continue_())
     page.route("**/api/file/presign-upload",lambda r:pending.append(r))
     page.goto(ORIGIN+("/m/chat" if mobile else "/chat"))
     page.locator(".contact-item").first.click()
@@ -47,7 +61,7 @@ def run(browser, width, mobile, dark=False):
     page.screenshot(path=str(fixture.OUT/f"file-card-{width}-{'dark' if dark else 'light'}.png"),animations="disabled")
     file=page.locator('[data-msg-id="6"] .file-link')
     expect(file).to_have_attribute("href",data[-1]["fileUrl"])
-    assert not file_requests
+    assert not requests
     if mobile:
         cdp=context.new_cdp_session(page)
         box=file.bounding_box(); x=box["x"]+box["width"]/2;y=box["y"]+box["height"]/2
@@ -57,15 +71,15 @@ def run(browser, width, mobile, dark=False):
     else:
         file.click(button="right")
     expect(page.get_by_role("menu",name="消息操作")).to_be_visible()
-    assert not file_requests,"context press must not initiate download"
+    assert not requests,"context press must not initiate download"
     page.locator(".ch-name").click()
     with page.expect_download() as download_info:
         if mobile: file.tap()
         else: file.click()
     artifact=download_info.value
     assert artifact.url==data[-1]["fileUrl"], artifact.url
-    assert artifact.path().read_bytes()==b"synthetic private file", (artifact.suggested_filename, file_requests)
-    assert file_requests==[data[-1]["fileUrl"]], file_requests
+    assert artifact.path().read_bytes()==b"synthetic private file", (artifact.suggested_filename, requests)
+    assert requests==["/fixture/files/6?ticket=a%2Fb"], requests
     # A real local upload is admitted into the queue; failure and retry/cancel
     # remain the existing actions. No real object storage or credentials.
     page.locator('input[type="file"]').set_input_files({"name":"待发送文档.pdf",
@@ -115,3 +129,4 @@ if __name__=="__main__":
             run(browser,width,mobile,dark)
         ios_link(browser)
         browser.close()
+    server.shutdown();server.server_close()
