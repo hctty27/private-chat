@@ -5,6 +5,10 @@
         :contacts="chatStore.sortedContacts"
         :current-id="null"
         :ws-connected="chatStore.wsConnected"
+        :ws-status="chatStore.wsStatus"
+        :recovered-notice="chatStore.recoveredNotice"
+        :pending-count="chatStore.pendingChatCount"
+        @reconnect="chatStore.reconnectNow"
         :show-last-seen="true"
         @select="openChat"
         @logout="logout"
@@ -17,7 +21,16 @@
         <div class="ch-info">
 
           <div class="ch-name">{{ chatStore.currentContact?.nickname }}</div>
-          <div class="ch-status">{{ chatStore.currentContact ? formatContactPresence(chatStore.currentContact) : '' }}</div>
+          <div class="ch-status">
+            <ConnectionStatus
+              :status="chatStore.wsStatus"
+              :socket-connected="chatStore.wsConnected"
+              :recovered-notice="chatStore.recoveredNotice"
+              :pending-count="chatStore.pendingChatCount"
+              :presence="chatStore.currentContact ? formatContactPresence(chatStore.currentContact) : ''"
+              @reconnect="chatStore.reconnectNow"
+            />
+          </div>
         </div>
         <div class="chat-head-actions">
           <EmailNotifyButton
@@ -32,14 +45,6 @@
         </div>
       </div>
 
-      <div class="connection-notice-layer">
-        <ConnectionNotice
-          :status="chatStore.wsStatus"
-          :recovered-notice="chatStore.recoveredNotice"
-          :pending-count="chatStore.pendingChatCount"
-          @reconnect="chatStore.reconnectNow"
-        />
-      </div>
 
       <div ref="listEl" class="msg-scroll" @click="collapseInput">
         <div class="load-more">
@@ -284,7 +289,7 @@ import MediaMessageCard from '../components/MediaMessageCard.vue'
 import { useChatMediaGallery } from '../composables/useChatMediaGallery'
 import { useConversationScrollMemory } from '../composables/useConversationScrollMemory'
 import VoiceRecorderButton from '../components/VoiceRecorderButton.vue'
-import ConnectionNotice from '../components/ConnectionNotice.vue'
+import ConnectionStatus from '../components/ConnectionStatus.vue'
 import ConversationMessageState from '../components/ConversationMessageState.vue'
 import MessageStatusIndicator from '../components/MessageStatusIndicator.vue'
 import NewMessageButton from '../components/NewMessageButton.vue'
@@ -797,10 +802,8 @@ body.mobile-chat-viewport { position: fixed; inset: 0; }
 .back:active { background: #f2f2f7; }
 .ch-info { min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; line-height: 1.15; }
 .ch-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; font-weight: 600; color: #111; }
-.ch-status { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 3px; font-size: 11px; color: #8e8e93; }
+.ch-status { max-width: 100%; min-width: 0; height: 16px; white-space: nowrap; margin-top: 3px; font-size: 11px; color: #8e8e93; }
 .chat-head-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: nowrap; width: 88px; min-width: 88px; }
-.connection-notice-layer { position: relative; height: 0; flex: 0 0 0; z-index: 25; pointer-events: none; }
-.connection-notice-layer :deep(.connection-notice) { position: absolute; top: 8px; left: calc(12px + env(safe-area-inset-left)); right: calc(12px + env(safe-area-inset-right)); margin: 0 !important; pointer-events: auto; }
 .msg-scroll { flex: 1; overflow-y: auto; min-height: 0; -webkit-overflow-scrolling: touch; padding: 12px; background: #ededed; touch-action: pan-y; overflow-anchor: none; }
 .message-list, .message-item { width: 100%; }
 .load-more { text-align: center; height: 44px; padding: 0 8px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 8px; }

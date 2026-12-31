@@ -1,6 +1,8 @@
 import type { WsCallClientMessage, WsCallServerMessage } from './call'
 export * from './call'
 
+export type ConnectionStatus = 'connected' | 'connecting' | 'disconnected' | 'reconnecting'
+
 export interface ApiResponse<T> {
   code: number
   data: T

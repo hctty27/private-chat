@@ -76,6 +76,24 @@ describe('chat websocket observers', () => {
     useUserStore().login(99, 'Me')
   })
 
+  it('reports connecting and manual reconnect until the real socket opens', () => {
+    const store=useChatStore()
+    expect(store.wsStatus).toBe('disconnected')
+    store.connectWs()
+    expect(store.wsStatus).toBe('connecting')
+    expect(store.wsConnected).toBe(false)
+    FakeWebSocket.instances[0].onopen?.({} as Event)
+    expect(store.wsStatus).toBe('connected')
+    expect(store.wsConnected).toBe(true)
+    store.reconnectNow()
+    expect(store.wsStatus).toBe('reconnecting')
+    expect(store.wsConnected).toBe(false)
+    FakeWebSocket.instances[1].onopen?.({} as Event)
+    expect(store.wsStatus).toBe('connected')
+    expect(store.recoveredNotice).toBe(true)
+    store.clearState()
+  })
+
   it('keeps an inactive cached conversation current with websocket messages', async () => {
     let resolveRefresh!: (value: any) => void
     const pendingRefresh = new Promise((resolve) => {

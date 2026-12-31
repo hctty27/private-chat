@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import type { Contact, LocalMessageStatus, Message, MessageLoadState, WsClientChat, WsClientMessage, WsServerMessage } from '../types'
+import type { ConnectionStatus, Contact, LocalMessageStatus, Message, MessageLoadState, WsClientChat, WsClientMessage, WsServerMessage } from '../types'
 import { getContacts, getMessages, uploadFile } from '../api'
 import { forceLogout } from '../auth/session'
 import { verifyCurrentSession } from '../auth/sessionRecovery'
@@ -28,8 +28,8 @@ export const useChatStore = defineStore('chat', () => {
   const messageLoadError = ref('')
   const ws = ref<WebSocket | null>(null)
   const wsConnected = ref(false)
-  // connected | disconnected | reconnecting
-  const wsStatus = ref<'connected' | 'disconnected' | 'reconnecting'>('disconnected')
+  // A server socket can be connecting even before any reconnect timer fires.
+  const wsStatus = ref<ConnectionStatus>('disconnected')
   let heartbeatTimer: ReturnType<typeof setInterval> | null = null
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null
   let connectTimer: ReturnType<typeof setTimeout> | null = null
@@ -900,6 +900,7 @@ export const useChatStore = defineStore('chat', () => {
     if (ws.value) closeWsWithoutReconnect(ws.value)
     ws.value = null
     intentionalClose = false
+    wsStatus.value = 'reconnecting'
     connectWs()
   }
 
@@ -914,6 +915,7 @@ export const useChatStore = defineStore('chat', () => {
     }
     clearHeartbeatTimer()
     wsConnected.value = false
+    if (wsStatus.value !== 'reconnecting') wsStatus.value = 'connecting'
 
     if (ws.value) {
       closeWsWithoutReconnect(ws.value)

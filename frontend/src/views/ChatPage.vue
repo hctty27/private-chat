@@ -5,6 +5,11 @@
         :contacts="chatStore.sortedContacts"
         :current-id="chatStore.currentContact?.userId ?? null"
         :ws-connected="chatStore.wsConnected"
+        :ws-status="chatStore.wsStatus"
+        :recovered-notice="chatStore.recoveredNotice"
+        :pending-count="chatStore.pendingChatCount"
+        @reconnect="chatStore.reconnectNow"
+        :show-connection-status="!chatStore.currentContact"
         :show-last-seen="false"
         @select="pickContact"
         @logout="logout"
@@ -24,7 +29,16 @@
 
           <div class="ch-info">
             <div class="ch-name">{{ chatStore.currentContact.nickname }}</div>
-            <div class="ch-status">{{ formatContactPresence(chatStore.currentContact) }}</div>
+            <div class="ch-status">
+              <ConnectionStatus
+                :status="chatStore.wsStatus"
+                :socket-connected="chatStore.wsConnected"
+                :recovered-notice="chatStore.recoveredNotice"
+                :pending-count="chatStore.pendingChatCount"
+                :presence="formatContactPresence(chatStore.currentContact)"
+                @reconnect="chatStore.reconnectNow"
+              />
+            </div>
           </div>
           <div class="chat-head-actions">
             <EmailNotifyButton
@@ -40,12 +54,6 @@
           </div>
         </div>
 
-        <ConnectionNotice
-          :status="chatStore.wsStatus"
-          :recovered-notice="chatStore.recoveredNotice"
-          :pending-count="chatStore.pendingChatCount"
-          @reconnect="chatStore.reconnectNow"
-        />
 
         <div ref="listEl" class="msg-scroll">
           <div class="load-more">
@@ -276,7 +284,7 @@ import type { MessageAction } from '../utils/messageActions'
 import { useMessageContextMenu } from '../composables/useMessageContextMenu'
 import { isIOSDevice } from '../utils/platform'
 import ContactList from '../components/ContactList.vue'
-import ConnectionNotice from '../components/ConnectionNotice.vue'
+import ConnectionStatus from '../components/ConnectionStatus.vue'
 import ConversationMessageState from '../components/ConversationMessageState.vue'
 import MediaPreview from '../components/MediaPreview.vue'
 import MediaMessageCard from '../components/MediaMessageCard.vue'
@@ -568,7 +576,7 @@ html, body, #app { margin: 0; padding: 0; width: 100%; height: 100%; overflow: h
 .ch-info { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
 .chat-head-actions { display: flex; align-items: center; flex: 0 0 auto; flex-wrap: nowrap; margin-left: auto; }
 .ch-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 15px; font-weight: 500; color: #111; }
-.ch-status { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; color: #999; }
+.ch-status { min-width: 0; height: 16px; white-space: nowrap; font-size: 12px; color: #999; }
 .msg-scroll { flex: 1; overflow-y: auto; overflow-anchor: none; padding: 12px; background: #ededed; }
 :deep(.new-message-button) { position: absolute; right: 24px; bottom: 74px; z-index: 5; }
 .load-more { text-align: center; height: 44px; padding: 0 8px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 8px; }

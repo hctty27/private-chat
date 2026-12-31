@@ -3,7 +3,15 @@
     <div class="cl-header">
       <h2>消息</h2>
       <div class="cl-header-right">
-        <span class="ws-dot" :class="{ on: wsConnected }" :title="wsConnected ? '已连接' : '连接中'"></span>
+        <ConnectionStatus
+          v-if="showConnectionStatus"
+          variant="list"
+          :status="wsStatus"
+          :socket-connected="wsConnected"
+          :recovered-notice="recoveredNotice"
+          :pending-count="pendingCount"
+          @reconnect="emit('reconnect')"
+        />
         <button class="logout-btn tap-target" type="button" @click="handleLogout">退出</button>
       </div>
     </div>
@@ -34,7 +42,7 @@
       >
         <div class="c-avatar">
           {{ c.nickname[0] }}
-          <i v-if="c.online" class="c-online"></i>
+          <i v-if="canShowPresence && c.online" class="c-online"></i>
         </div>
         <div class="c-info">
           <div class="c-top">
@@ -48,6 +56,7 @@
                 <template v-else>{{ c.nickname }}</template>
               </span>
               <span
+                v-if="canShowPresence"
                 class="c-status"
                 :class="{ on: c.online }"
               >{{ formatContactPresence(c, undefined, showLastSeen) }}</span>
@@ -67,27 +76,35 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, toRef } from 'vue'
+import ConnectionStatus from './ConnectionStatus.vue'
+import { useConnectionPresentation } from '../composables/useConnectionPresentation'
 import { ElMessageBox } from 'element-plus/es/components/message-box/index'
 import 'element-plus/theme-chalk/base.css'
 import 'element-plus/theme-chalk/el-button.css'
 import 'element-plus/theme-chalk/el-icon.css'
 import 'element-plus/theme-chalk/el-overlay.css'
 import 'element-plus/theme-chalk/el-message-box.css'
-import type { Contact } from '../types'
+import type { Contact, ConnectionStatus as ConnectionStatusType } from '../types'
 import { formatTime as fmtTime } from '../utils/time'
 import { formatContactPresence } from '../utils/presence'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   contacts: Contact[]
   currentId: number | null
   wsConnected: boolean
+  wsStatus: ConnectionStatusType
+  recoveredNotice?: boolean
+  pendingCount?: number
+  showConnectionStatus?: boolean
   showLastSeen: boolean
-}>()
+}>(), { recoveredNotice: false, pendingCount: 0, showConnectionStatus: true })
+const { canShowPresence } = useConnectionPresentation(toRef(props, 'wsStatus'), toRef(props, 'wsConnected'))
 
 const emit = defineEmits<{
   select: [id: number]
   logout: []
+  reconnect: []
 }>()
 
 const keyword = ref('')
@@ -168,11 +185,9 @@ async function handleLogout() {
 .contact-list-wrap { display: flex; flex-direction: column; height: 100%; background: #fff; }
 .cl-header { padding: 16px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #f0f0f0; padding-top: calc(16px + env(safe-area-inset-top)); flex-shrink: 0; }
 .cl-header h2 { margin: 0; font-size: 17px; font-weight: 600; }
-.cl-header-right { display: flex; align-items: center; gap: 10px; }
+.cl-header-right { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .logout-btn { font-size: 13px; color: #999; background: none; border: 1px solid #ddd; border-radius: 6px; padding: 2px 10px; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .logout-btn:active { background: #f0f0f0; }
-.ws-dot { width: 8px; height: 8px; border-radius: 50%; background: #ccc; display: inline-block; }
-.ws-dot.on { background: #22c55e; }
 .cl-search { padding: 8px 12px; position: relative; flex-shrink: 0; }
 .cl-search-input { width: 100%; height: 34px; border: none; background: #f0f2f5; border-radius: 8px; padding: 0 12px 0 32px; font-size: 14px; outline: none; -webkit-appearance: none; box-sizing: border-box; }
 .cl-search-icon { position: absolute; left: 20px; top: 50%; transform: translateY(-50%); font-size: 14px; pointer-events: none; }
