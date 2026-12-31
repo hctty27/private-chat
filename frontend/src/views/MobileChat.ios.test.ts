@@ -51,9 +51,14 @@ describe('MobileChat iOS viewport layout', () => {
     expect(mobileChatSource).toContain('cancelAnimationFrame(pinnedEndFrame)')
   })
 
-  it('keeps the latest edge visible when opening the in-app emoji panel', () => {
-    expect(mobileChatSource).toContain('const keepAtEnd = scroll.isNearBottom(160)')
-    expect(mobileChatSource).toContain('if (keepAtEnd) scroll.scrollToBottom(false)')
+  it('keeps message geometry unchanged when opening the floating emoji panel', () => {
+    const toggle = mobileChatSource.split('async function toggleEmoji()')[1]?.split('function closeOverlay')[0]
+    expect(toggle).toContain("mobileHistory.pushOverlay(contactId, 'emoji')")
+    expect(toggle).not.toContain('scrollToBottom')
+    expect(toggle).not.toContain('blur()')
+    const glass = readFileSync(resolve(process.cwd(), 'src/assets/chat-liquid-glass.css'), 'utf8')
+    expect(glass).toMatch(/\.emoji-box\s*\{[^}]*position:absolute[^}]*bottom:calc\(100%/s)
+    expect(mobileChatSource).toContain('useComposerPopover')
   })
 
   it('uses the shared measured virtual list while retaining native iOS scrolling', () => {

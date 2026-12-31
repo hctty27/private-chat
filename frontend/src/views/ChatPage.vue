@@ -21,7 +21,7 @@
     >
       <template v-if="chatStore.currentContact">
         <div class="chat-head">
-          <div class="ch-avatar">{{ chatStore.currentContact.nickname[0] }}</div>
+
           <div class="ch-info">
             <div class="ch-name">{{ chatStore.currentContact.nickname }}</div>
             <div class="ch-status">{{ formatContactPresence(chatStore.currentContact) }}</div>
@@ -147,17 +147,16 @@
           @click="scroll.scrollToBottomAndClear(true)"
         />
 
-        <div v-if="emojiOpen" class="emoji-box">
-          <div class="emoji-head">
-            <span>表情</span>
-            <button class="tap-target" type="button" @click="emojiOpen = false">✕</button>
+        <div ref="inputBarEl" class="input-bar">
+          <div v-if="emojiOpen" class="emoji-box" role="group" aria-label="表情选择">
+            <div class="emoji-head">
+              <span>表情</span>
+              <button class="tap-target" type="button" aria-label="关闭表情面板" @pointerdown="preserveEmojiFocus" @mousedown="preserveEmojiFocus" @click="closeEmojiPicker">✕</button>
+            </div>
+            <div class="emoji-list">
+              <button v-for="e in emojiList" :key="e" type="button" @pointerdown="preserveEmojiFocus" @mousedown="preserveEmojiFocus" @click="addEmoji(e)">{{ e }}</button>
+            </div>
           </div>
-          <div class="emoji-list">
-            <button v-for="e in emojiList" :key="e" type="button" @click="addEmoji(e)">{{ e }}</button>
-          </div>
-        </div>
-
-        <div class="input-bar">
           <ReplyComposerBar
             v-if="replyingTo"
             :message="replyingTo"
@@ -165,7 +164,7 @@
             @cancel="clearReply"
           />
           <div class="input-row">
-            <button class="ibtn tap-target" :class="{ on: emojiOpen }" type="button" aria-label="表情" @click="emojiOpen = !emojiOpen"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.8"/><path d="M8.2 13.8c.9 1.3 2.2 1.9 3.8 1.9s3-.6 3.8-1.9"/><path d="M9 9.4h.01M15 9.4h.01" stroke-width="3"/></svg></button>
+            <button class="ibtn tap-target" :class="{ on: emojiOpen }" type="button" :aria-expanded="emojiOpen" aria-label="表情" @pointerdown="preserveEmojiFocus" @mousedown="preserveEmojiFocus" @click="emojiOpen = !emojiOpen"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.8"/><path d="M8.2 13.8c.9 1.3 2.2 1.9 3.8 1.9s3-.6 3.8-1.9"/><path d="M9 9.4h.01M15 9.4h.01" stroke-width="3"/></svg></button>
             <VoiceRecorderButton
               compact
               @recording-start="emojiOpen = false"
@@ -256,6 +255,7 @@ import { useChatStore } from '../stores/chat'
 import { useCallStore } from '../stores/call'
 import { useUserStore } from '../stores/user'
 import { useChatScroll, type VirtualListController } from '../composables/useChatScroll'
+import { useComposerPopover } from '../composables/useComposerPopover'
 import { useChatComposer } from '../composables/useChatComposer'
 import { useChatAttachments } from '../composables/useChatAttachments'
 import { useChatMessageUi } from '../composables/useChatMessageUi'
@@ -292,8 +292,10 @@ const uid = computed(() => userStore.userId)
 const listEl = ref<HTMLElement | null>(null)
 const virtualListRef = ref<VirtualListController | null>(null)
 const inputEl = ref<HTMLTextAreaElement | null>(null)
+const inputBarEl = ref<HTMLElement | null>(null)
 const fileEl = ref<HTMLInputElement | null>(null)
 const emojiOpen = ref(false)
+const { preserveEmojiFocus, closeEmojiPicker } = useComposerPopover({ open: emojiOpen, composer: inputBarEl, list: listEl, input: inputEl, close: () => { emojiOpen.value = false } })
 const previewVisible = ref(false)
 const previewUrl = ref('')
 const previewType = ref<'image' | 'video'>('image')
@@ -357,6 +359,7 @@ onUnmounted(() => {
 })
 
 watch(() => chatStore.currentContact?.userId, () => {
+  emojiOpen.value = false
   closeMessageMenu()
   clearReply()
   nextTick(grow)
@@ -591,7 +594,6 @@ html, body, #app { margin: 0; padding: 0; width: 100%; height: 100%; overflow: h
 .sidebar { width: 280px; flex-shrink: 0; border-right: 1px solid #e5e5e5; }
 .chat-main { flex: 1; display: flex; flex-direction: column; min-width: 0; position: relative; }
 .chat-head { display: flex; align-items: center; gap: 10px; padding: 10px 16px; background: #fff; border-bottom: 1px solid #e5e5e5; flex-shrink: 0; min-height: 52px; }
-.ch-avatar { width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(135deg, #60a5fa, #a78bfa); display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 600; font-size: 14px; flex-shrink: 0; }
 .ch-info { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
 .chat-head-actions { display: flex; align-items: center; flex: 0 0 auto; flex-wrap: nowrap; margin-left: auto; }
 .ch-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 15px; font-weight: 500; color: #111; }

@@ -71,7 +71,7 @@ def test_case(p,width,height,scheme,mobile,entry=False):
         color_scheme=scheme,is_mobile=mobile,has_touch=mobile,locale='zh-CN',
         **({'user_agent':'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1'} if mobile else {}))
     page=context.new_page()
-    errors=[]; wire=[]; file_plans={}; history={2:list(MESSAGES),3:[]}; session={'active':not entry}
+    errors=[]; wire=[]; file_plans={}; history={2:[message(10+i, bool(i%2), f'本地测试历史消息 {i+1}') for i in range(40)]+list(MESSAGES),3:[]}; session={'active':not entry}
     page.on('pageerror',lambda e:errors.append(str(e)))
     def route_all(route):
         if not route.request.url.startswith(BASE+'/'):
@@ -128,6 +128,10 @@ def test_case(p,width,height,scheme,mobile,entry=False):
             page.get_by_role('button',name='登录',exact=True).click()
         else:page.goto(BASE+('/m/chat' if mobile else '/chat'))
         page.locator('.contact-item').first.wait_for(timeout=15000)
+        if snapshot_dir := os.environ.get('CHAT_SMOKE_SCREENSHOTS'):
+            Path(snapshot_dir).mkdir(parents=True, exist_ok=True)
+            page.screenshot(path=str(Path(snapshot_dir) / f'{width}x{height}-{scheme}-contacts.png'), animations='disabled')
+        assert page.locator('.cl-header').bounding_box()['height'] <= 58
         search=page.get_by_placeholder('搜索联系人');search.fill('林小满')
         assert page.locator('.contact-item').count()==1
         search.fill('')
@@ -138,7 +142,39 @@ def test_case(p,width,height,scheme,mobile,entry=False):
             Path(snapshot_dir).mkdir(parents=True, exist_ok=True)
             page.screenshot(path=str(Path(snapshot_dir) / f'{width}x{height}-{scheme}.png'), animations='disabled')
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), 'horizontal overflow'
-        txt=page.locator('.txt');assert txt.is_visible() and txt.bounding_box()['width']>=65
+        txt=page.locator('.txt');assert txt.is_visible() and txt.bounding_box()['width']>=90
+        assert page.locator('.ch-avatar').count()==0
+        assert 54 <= page.locator('.chat-head').bounding_box()['height'] <= 60
+        assert 49 <= page.locator('.input-bar').bounding_box()['height'] <= 53
+        for selector in ['.ibtn','.voice-record-btn','.sbtn','.chat-head-actions > *:not(.call-menu)']:
+            for el in page.locator(selector).all():
+                if el.is_visible():
+                    b=el.bounding_box();assert b['width']>=44 and b['height']>=44, (selector,b)
+        assert page.locator('.sbtn').is_disabled()
+        picker=page.get_by_role('button',name='表情',exact=True)
+        panel=page.locator('.emoji-box')
+        viewport=page.locator('.msg-scroll')
+        def geometry():
+            return viewport.evaluate("(e)=>[e.scrollTop,e.clientHeight,e.scrollHeight, [...e.querySelectorAll('.message-item')].find(n=>n.getBoundingClientRect().bottom>=e.getBoundingClientRect().top)?.innerText]")
+        for scroll_mode in ['middle','bottom']:
+            viewport.evaluate("(e,mode)=>{e.scrollTop=(e.scrollHeight-e.clientHeight)*(mode==='middle'?.45:1)}",scroll_mode)
+            page.wait_for_timeout(450)
+            before=geometry()
+            picker.click();panel.wait_for()
+            page.wait_for_timeout(220)
+            assert geometry()==before,(scroll_mode,before,geometry())
+            assert panel.bounding_box()['y'] >= viewport.bounding_box()['y']-1
+            assert panel.bounding_box()['y']+panel.bounding_box()['height'] <= page.locator('.input-bar').bounding_box()['y']
+            if snapshot_dir and scroll_mode=='bottom':
+                page.screenshot(path=str(Path(snapshot_dir)/f'{width}x{height}-{scheme}-emoji.png'),animations='disabled')
+            if scroll_mode=='middle':
+                page.keyboard.press('Escape')
+            else:
+                # Tap an ordinary empty edge of the message viewport without selecting a message.
+                viewport.click(position={'x':2,'y':2})
+            panel.wait_for(state='hidden')
+            page.wait_for_timeout(350)
+            assert geometry()==before,(scroll_mode,before,geometry())
         if mobile:
             assert page.locator('.back').bounding_box()['width']>=44
             txt.focus()
@@ -146,8 +182,17 @@ def test_case(p,width,height,scheme,mobile,entry=False):
             page.set_viewport_size({'width':width,'height':max(280,round(height*.64))})
             page.wait_for_timeout(420)
             b=txt.bounding_box();assert b and b['y']+b['height']<=max(280,round(height*.64))+1, str(b)
+            before=geometry()
+            picker.click();panel.wait_for()
+            page.wait_for_timeout(200)
+            assert geometry()==before
+            assert txt.evaluate('(e)=>e===document.activeElement'), 'emoji toggle stole keyboard focus'
+            assert panel.bounding_box()['y']>=viewport.bounding_box()['y']-1
+            page.keyboard.press('Escape');panel.wait_for(state='hidden')
+            assert geometry()==before
             page.set_viewport_size({'width':width,'height':height});page.wait_for_timeout(420)
         txt.fill('实际发送验证')
+        assert page.locator('.sbtn').is_enabled()
         if not mobile:txt.press('Enter')
         else:page.locator('.sbtn').click()
         page.locator('.message-text').filter(has_text='实际发送验证').wait_for()
