@@ -200,8 +200,6 @@
 :root .chat-page .media-fallback{background:var(--chat-control);color:var(--chat-label)}
 :root .chat-page .media-fallback small{color:var(--chat-secondary)}
 :root .chat-page .new-message-button{background:#0878e9}
-:root .chat-page .connection-notice{margin-top:15px;border-radius:16px}
-:root .mobile-root .chat-page .connection-notice{margin-top:0}
 :root .logout-confirm-box :is(.el-message-box__title,.el-message-box__content){color:var(--chat-label)}
 :root .logout-confirm-box .el-message-box__btns button{border-radius:18px}
 :root .private-login{background:var(--chat-sidebar);color:var(--chat-label)}

@@ -48,10 +48,14 @@ describe('chat interaction performance guards', () => {
     expect(mobileChatSource).not.toContain('restoreContactScroll')
   })
 
-  it('keeps mobile connection status out of chat layout flow', () => {
-    expect(mobileChatSource).toContain('class="connection-notice-layer"')
-    expect(mobileChatSource).toMatch(/\.connection-notice-layer\s*\{[^}]*height:\s*0[^}]*flex:\s*0 0 0/s)
-    expect(mobileChatSource).toMatch(/\.connection-notice-layer :deep\(\.connection-notice\)\s*\{[^}]*position:\s*absolute/s)
+  it('reuses the fixed header subtitle for connection state on both layouts', () => {
+    for (const source of [chatPageSource,mobileChatSource]) {
+      expect(source).not.toContain('connection-notice-layer')
+      expect(source).not.toContain('<ConnectionNotice')
+      expect(source).toMatch(/class="ch-status">\s*<ConnectionStatus/)
+      expect(source).toMatch(/\.ch-status\s*\{[^}]*height:\s*16px/s)
+      expect(source).toContain('@reconnect="chatStore.reconnectNow"')
+    }
   })
 
   it('positions the mobile new-message control from the measured composer height', () => {

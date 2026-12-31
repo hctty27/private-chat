@@ -58,10 +58,6 @@ html, body, #app {
     padding-right: calc(16px + env(safe-area-inset-right)) !important;
   }
 
-  .connection-notice {
-    margin-left: calc(12px + env(safe-area-inset-left)) !important;
-    margin-right: calc(12px + env(safe-area-inset-right)) !important;
-  }
 
   .msg-scroll {
     padding-left: calc(12px + env(safe-area-inset-left)) !important;
