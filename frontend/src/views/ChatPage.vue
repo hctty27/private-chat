@@ -90,11 +90,18 @@
               <div
                 class="msg"
                 :class="message.senderId === uid ? 'right' : 'left'"
-                tabindex="0"
-                @contextmenu="openMessageMenu($event, message)"
-                @keydown.shift.f10.prevent="openMessageMenuFromElement($event, message)"
               >
-                <div class="bubble" :class="[bubbleType(message), { 'visual-media': isStandaloneVisualMedia(message), 'voice-media': isStandaloneVoiceMessage(message) }]">
+                <div
+                  class="bubble"
+                  :class="[bubbleType(message), { 'visual-media': isStandaloneVisualMedia(message), 'voice-media': isStandaloneVoiceMessage(message), 'message-context-target': messageContext.available(message) }]"
+                  :tabindex="messageContext.available(message) ? 0 : undefined"
+                  :aria-haspopup="messageContext.available(message) ? 'menu' : undefined"
+                  :aria-keyshortcuts="messageContext.available(message) ? 'Shift+F10 ContextMenu' : undefined"
+                  :aria-expanded="messageContext.available(message) ? messageContext.menu.value?.message === message : undefined"
+                  @pointerdown="messageContext.pointerDown($event, message)"
+                  @contextmenu="messageContext.contextMenu($event, message)"
+                  @keydown="messageContext.keydown($event, message)"
+                >
                   <MessageReplyQuote
                     v-if="message.replyTo"
                     :reply="message.replyTo"
@@ -234,10 +241,11 @@
     />
 
     <MessageActionMenu
-      :visible="actionMenuVisible"
-      :actions="actionMenuActions"
-      :x="actionMenuX"
-      :y="actionMenuY"
+      :visible="!!messageContext.menu.value"
+      :actions="messageContext.menu.value?.actions ?? []"
+      :anchor="messageContext.menu.value?.anchor"
+      :trigger="messageContext.menu.value?.trigger"
+      :keyboard="messageContext.menu.value?.keyboard"
       @action="handleMessageAction"
       @close="closeMessageMenu"
     />
@@ -261,7 +269,8 @@ import { useChatAttachments } from '../composables/useChatAttachments'
 import { useChatMessageUi } from '../composables/useChatMessageUi'
 import { formatChatTime as fmtChatTime, formatFileSize as fmtSize } from '../utils/time'
 import { formatContactPresence } from '../utils/presence'
-import { getMessageActions, type MessageAction } from '../utils/messageActions'
+import type { MessageAction } from '../utils/messageActions'
+import { useMessageContextMenu } from '../composables/useMessageContextMenu'
 import { isIOSDevice } from '../utils/platform'
 import ContactList from '../components/ContactList.vue'
 import ConnectionNotice from '../components/ConnectionNotice.vue'
@@ -303,11 +312,8 @@ const previewPosterUrl = ref('')
 const dragActive = ref(false)
 const isIOS = isIOSDevice()
 
-const actionMenuVisible = ref(false)
-const actionMenuActions = ref<MessageAction[]>([])
-const actionMenuX = ref(0)
-const actionMenuY = ref(0)
-const actionMessage = ref<Message | null>(null)
+const messageContext = useMessageContextMenu()
+const closeMessageMenu = messageContext.close
 const replyingTo = ref<Message | null>(null)
 const EAGER_IMAGE_TAIL_COUNT = 8
 let selectionSeq = 0
@@ -505,37 +511,10 @@ async function jumpToReply(messageId: number) {
   }
 }
 
-function openMessageMenu(event: MouseEvent, message: Message) {
-  if (getMessageActions(message).length === 0) return
-  event.preventDefault()
-  openMessageMenuAt(event.clientX, event.clientY, message)
-}
-
-function openMessageMenuFromElement(event: KeyboardEvent, message: Message) {
-  const element = event.currentTarget as HTMLElement | null
-  const rect = element?.getBoundingClientRect()
-  openMessageMenuAt(rect?.left ?? 8, rect?.bottom ?? 8, message)
-}
-
-function openMessageMenuAt(x: number, y: number, message: Message) {
-  const actions = getMessageActions(message)
-  if (actions.length === 0) return
-  actionMessage.value = message
-  actionMenuActions.value = actions
-  actionMenuX.value = x
-  actionMenuY.value = y
-  actionMenuVisible.value = true
-}
-
-function closeMessageMenu() {
-  actionMenuVisible.value = false
-  actionMenuActions.value = []
-  actionMessage.value = null
-}
-
 async function handleMessageAction(action: MessageAction) {
-  const message = actionMessage.value
-  if (!message) return
+  const selected = messageContext.menu.value
+  const message = selected?.message
+  if (!message || !messageContext.canAct(action) || !chatStore.messages.includes(message)) return
 
   if (action === 'reply') {
     startReply(message)

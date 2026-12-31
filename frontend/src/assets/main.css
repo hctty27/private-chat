@@ -69,12 +69,12 @@ html, body, #app {
     overscroll-behavior-y: contain;
   }
 
-  .msg,
-  .msg .bubble,
-  .msg .bubble * {
-    -webkit-touch-callout: none;
-    -webkit-user-select: none;
-    user-select: none;
+  /* Message context gestures are scoped to the actionable bubble. */
+  .message-context-target { -webkit-touch-callout: none; }
+  .message-context-pressing,
+  .message-context-pressing * {
+    -webkit-user-select: none !important;
+    user-select: none !important;
   }
 
   .new-message-entry {

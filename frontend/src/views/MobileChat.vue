@@ -84,12 +84,18 @@
             <div
               class="msg"
               :class="message.senderId === uid ? 'right' : 'left'"
-              @pointerdown="onMessagePointerDown($event, message)"
-              @pointermove="doubleTap.move($event)"
-              @pointerup="doubleTap.end($event)"
-              @pointercancel="doubleTap.cancel"
             >
-              <div class="bubble" :class="[bubbleType(message), { 'visual-media': isStandaloneVisualMedia(message), 'voice-media': isStandaloneVoiceMessage(message) }]">
+              <div
+                  class="bubble"
+                  :class="[bubbleType(message), { 'visual-media': isStandaloneVisualMedia(message), 'voice-media': isStandaloneVoiceMessage(message), 'message-context-target': messageContext.available(message) }]"
+                  :tabindex="messageContext.available(message) ? 0 : undefined"
+                  :aria-haspopup="messageContext.available(message) ? 'menu' : undefined"
+                  :aria-keyshortcuts="messageContext.available(message) ? 'Shift+F10 ContextMenu' : undefined"
+                  :aria-expanded="messageContext.available(message) ? messageContext.menu.value?.message === message : undefined"
+                  @pointerdown="messageContext.pointerDown($event, message)"
+                  @contextmenu="messageContext.contextMenu($event, message)"
+                  @keydown="messageContext.keydown($event, message)"
+                >
                 <MessageReplyQuote
                   v-if="message.replyTo"
                   :reply="message.replyTo"
@@ -102,8 +108,6 @@
                   v-else-if="isRichMediaMessage(message)"
                   :message="message"
                   :lazy-image="false"
-                  :voice-tap-delay-ms="340"
-                  :suppress-voice-playback-until="voicePlaybackSuppressedUntil"
                   @open="openMediaFromBubble"
                   @retry="retryMessageByClientId(message.clientMsgId)"
                   @cancel="cancelUploadByClientId(message.clientMsgId)"
@@ -114,7 +118,7 @@
                     :target="isIOS ? '_self' : '_blank'"
                     :download="isIOS ? undefined : ''"
                     class="file-link"
-                    @click.stop="guardNativeMessageClick"
+                    @click.stop
                   >
                     📎 {{ message.fileName }}
                     <small>{{ fmtSize(message.fileSize!) }}</small>
@@ -217,10 +221,11 @@
       />
 
       <MessageActionMenu
-        :visible="actionMenuVisible"
-        :actions="actionMenuActions"
-        :x="actionMenuX"
-        :y="actionMenuY"
+        :visible="!!messageContext.menu.value"
+        :actions="messageContext.menu.value?.actions ?? []"
+        :anchor="messageContext.menu.value?.anchor"
+        :trigger="messageContext.menu.value?.trigger"
+        :keyboard="messageContext.menu.value?.keyboard"
         @action="handleMessageAction"
         @close="closeMessageMenu"
       />
@@ -263,10 +268,10 @@ import { useChatComposer } from '../composables/useChatComposer'
 import { useChatAttachments } from '../composables/useChatAttachments'
 import { useChatMessageUi } from '../composables/useChatMessageUi'
 import { useMobileChatHistory, type MobileChatUiState, type MobileOverlayKind } from '../composables/useMobileChatHistory'
-import { useDoubleTap } from '../composables/useDoubleTap'
 import { formatChatTime as fmtChatTime, formatFileSize as fmtSize } from '../utils/time'
 import { formatContactPresence } from '../utils/presence'
-import { getMessageActions, type MessageAction } from '../utils/messageActions'
+import type { MessageAction } from '../utils/messageActions'
+import { useMessageContextMenu } from '../composables/useMessageContextMenu'
 import { isIOSDevice } from '../utils/platform'
 import { updateMobileKeyboardState, type MobileKeyboardState } from '../utils/mobileViewport'
 import ContactList from '../components/ContactList.vue'
@@ -314,11 +319,8 @@ const previewUrl = ref('')
 const previewType = ref<'image' | 'video'>('image')
 const previewPosterUrl = ref('')
 
-const actionMenuVisible = ref(false)
-const actionMenuActions = ref<MessageAction[]>([])
-const actionMenuX = ref(0)
-const actionMenuY = ref(0)
-const actionMessage = ref<Message | null>(null)
+const messageContext = useMessageContextMenu()
+const closeMessageMenu = messageContext.close
 const replyingTo = ref<Message | null>(null)
 
 const scroll = useChatScroll(listEl, uid, virtualListRef)
@@ -376,20 +378,7 @@ let pinnedEndFrame: number | null = null
 let focusStartedAtEnd = false
 let historySyncSeq = 0
 let historyBackPending = false
-let suppressNativeClickUntil = 0
-const voicePlaybackSuppressedUntil = ref(0)
 const mobileViewportClass = 'mobile-chat-viewport'
-
-function suppressNativeMessageActions() {
-  const until = Date.now() + 600
-  suppressNativeClickUntil = until
-  voicePlaybackSuppressedUntil.value = until
-}
-
-const doubleTap = useDoubleTap<Message>((message, point) => {
-  suppressNativeMessageActions()
-  openMessageMenuAt(point.x, point.y, message)
-})
 
 function lockMobileViewport() {
   document.documentElement.classList.add(mobileViewportClass)
@@ -435,7 +424,6 @@ onUnmounted(() => {
   unlockMobileViewport()
   historySyncSeq += 1
   unsubscribeHistory?.()
-  doubleTap.cancel()
   drafts.clearAll()
   composerResizeObserver?.disconnect()
   composerResizeObserver = null
@@ -539,7 +527,6 @@ async function ensureChat(contactId: number, seq: number) {
 async function applyHistoryState(state: MobileChatUiState) {
   const seq = ++historySyncSeq
   closeMessageMenu()
-  doubleTap.cancel()
 
   if (state.kind === 'list') {
     emojiOpen.value = false
@@ -687,53 +674,15 @@ function cancelUploadByClientId(clientMsgId?: string) {
   chatStore.cancelUpload(clientMsgId)
 }
 
-function guardNativeMessageClick(event: MouseEvent) {
-  const anchor = event.currentTarget instanceof HTMLAnchorElement ? event.currentTarget : null
-  if (!anchor) return
-  event.preventDefault()
-  event.stopPropagation()
-  const href = anchor.href
-  const fileName = anchor.getAttribute('download') || ''
-  const clickAt = Date.now()
-  window.setTimeout(() => {
-    if (suppressNativeClickUntil > clickAt) return
-    if (isIOS) {
-      window.location.assign(href)
-      return
-    }
-    const delayedAnchor = document.createElement('a')
-    delayedAnchor.href = href
-    delayedAnchor.target = '_blank'
-    delayedAnchor.rel = 'noopener noreferrer'
-    if (fileName) delayedAnchor.download = fileName
-    document.body.appendChild(delayedAnchor)
-    delayedAnchor.click()
-    delayedAnchor.remove()
-  }, 340)
-}
-
-function openPreviewFromBubble(
-  event: MouseEvent,
-  url: string,
-  type: 'image' | 'video',
-  posterUrl = '',
-) {
-  event.preventDefault()
-  event.stopPropagation()
-  const clickAt = Date.now()
-  window.setTimeout(() => {
-    if (suppressNativeClickUntil > clickAt) return
-    void openPreview(url, type, posterUrl)
-  }, 340)
-}
-
 function openMediaFromBubble(
   event: MouseEvent,
   type: 'image' | 'video',
   url: string,
   posterUrl = '',
 ) {
-  openPreviewFromBubble(event, url, type, posterUrl)
+  event.preventDefault()
+  event.stopPropagation()
+  void openPreview(url, type, posterUrl)
 }
 
 async function openPreview(url: string, type: 'image' | 'video', posterUrl = '') {
@@ -761,10 +710,6 @@ function startReply(message: Message) {
   nextTick(() => inputEl.value?.focus())
 }
 
-function onMessagePointerDown(event: PointerEvent, message: Message) {
-  doubleTap.start(event, message)
-}
-
 async function jumpToReply(messageId: number) {
   collapseInput()
   if (!await scroll.locateMessage(messageId)) {
@@ -772,33 +717,10 @@ async function jumpToReply(messageId: number) {
   }
 }
 
-function onMobileContextMenu(event: MouseEvent, message: Message) {
-  const actions = getMessageActions(message)
-  if (actions.length === 0) return
-  event.preventDefault()
-  suppressNativeMessageActions()
-  openMessageMenuAt(event.clientX, event.clientY, message)
-}
-
-function openMessageMenuAt(x: number, y: number, message: Message) {
-  const actions = getMessageActions(message)
-  if (actions.length === 0) return
-  actionMessage.value = message
-  actionMenuActions.value = actions
-  actionMenuX.value = x
-  actionMenuY.value = y
-  actionMenuVisible.value = true
-}
-
-function closeMessageMenu() {
-  actionMenuVisible.value = false
-  actionMenuActions.value = []
-  actionMessage.value = null
-}
-
 async function handleMessageAction(action: MessageAction) {
-  const message = actionMessage.value
-  if (!message) return
+  const selected = messageContext.menu.value
+  const message = selected?.message
+  if (!message || !messageContext.canAct(action) || !chatStore.messages.includes(message)) return
 
   if (action === 'reply') {
     startReply(message)
