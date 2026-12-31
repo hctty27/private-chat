@@ -223,7 +223,7 @@ export const useChatStore = defineStore('chat', () => {
     await loadMessages('init')
   }
 
-  async function loadMessages(mode: 'init' | 'loadMore' = 'init', pageSize = 20) {
+  async function loadMessages(mode: 'init' | 'loadMore' = 'init', pageSize = 20, beforeApply?: () => Promise<void>) {
     if (mode === 'loadMore' && recoveringMessages) return false
     const targetId = currentContact.value?.userId
     if (!targetId) return false
@@ -245,6 +245,9 @@ export const useChatStore = defineStore('chat', () => {
       const res = await getMessages(targetId, cursor, Math.min(Math.max(pageSize, 1), 100), mode)
       if (res.data.code === 200) {
         const { messages: msgs, hasMore: more, nextCursor } = res.data.data
+        // Fetch while the user is scrolling, but commit a prepended page only
+        // when the native gesture/momentum is quiet. Recheck identity below.
+        if (mode === 'loadMore' && beforeApply) await beforeApply()
         const isLatest = mode === 'init'
           ? requestSeq === initLoadSeq
           : requestSeq === loadMoreSeq

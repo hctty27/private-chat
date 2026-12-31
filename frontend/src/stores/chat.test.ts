@@ -136,6 +136,32 @@ describe('chat store conversation loading state', () => {
     expect(chatStore.messageLoadError).toBe('')
   })
 
+  it('fetches older messages during a gesture but commits only when the current conversation is idle', async () => {
+    const chatStore=useChatStore()
+    chatStore.currentContact=contact(1,'Alice')
+    chatStore.messages=[message(20,1,99,'latest')]
+    const gate=deferred<void>()
+    vi.mocked(getMessages).mockResolvedValueOnce({data:{code:200,data:{messages:[message(10,1,99,'older')],hasMore:false}}} as Awaited<ReturnType<typeof getMessages>>)
+    let entered=false
+    const load=chatStore.loadMessages('loadMore',20,()=>{entered=true;return gate.promise})
+    await vi.waitFor(()=>expect(entered).toBe(true))
+    expect(chatStore.messages.map(item=>item.id)).toEqual([20])
+    gate.resolve()
+    expect(await load).toBe(true)
+    expect(chatStore.messages.map(item=>item.id)).toEqual([10,20])
+
+    const staleGate=deferred<void>()
+    vi.mocked(getMessages).mockResolvedValueOnce({data:{code:200,data:{messages:[message(9,1,99,'stale')],hasMore:false}}} as Awaited<ReturnType<typeof getMessages>>)
+    let staleEntered=false
+    const stale=chatStore.loadMessages('loadMore',20,()=>{staleEntered=true;return staleGate.promise})
+    await vi.waitFor(()=>expect(staleEntered).toBe(true))
+    chatStore.currentContact=contact(2,'Bob')
+    chatStore.messages=[message(40,2,99,'other')]
+    staleGate.resolve()
+    expect(await stale).toBe(false)
+    expect(chatStore.messages.map(item=>item.id)).toEqual([40])
+  })
+
   it('restores a recent conversation immediately and refreshes it in the background', async () => {
     const refresh = deferred<{ data: { code: number; data: { messages: Message[]; hasMore: boolean; nextCursor?: string } } }>()
 

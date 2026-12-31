@@ -15,6 +15,7 @@ export interface VirtualListController {
   scrollToBottom?(smooth?: boolean): void
   preservesLayout?: boolean
   restoreAnchor?(messageId: number, offset: number): Promise<boolean>
+  waitForScrollIdle?(): Promise<void>
 }
 
 export function useChatScroll(
@@ -308,7 +309,10 @@ export function useChatScroll(
     latestLoadAnchor = virtualList?.value?.preservesLayout ? null : captureVisibleAnchor()
 
     try {
-      const loaded = await chatStore.loadMessages('loadMore')
+      const controller = virtualList?.value
+      const loaded = controller?.waitForScrollIdle
+        ? await chatStore.loadMessages('loadMore', 20, () => controller.waitForScrollIdle!())
+        : await chatStore.loadMessages('loadMore')
       if (epoch !== loadingEpoch || contact !== chatStore.currentContact?.userId || element !== listEl.value) return
       if (!loaded) {
         loadMoreError.value = '历史消息加载失败，点击重试'

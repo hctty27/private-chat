@@ -70,6 +70,7 @@
           v-if="chatStore.messages.length > 0"
           ref="virtualListRef"
           :items="chatStore.messages"
+          mobile
           @range-change="scroll.onVirtualRangeChange"
         >
           <template #default="{ item: message, index }">
