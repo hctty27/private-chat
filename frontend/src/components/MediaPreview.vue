@@ -48,7 +48,7 @@
           <video ref="videoEl" :src="current.url" :poster="current.posterUrl || current.thumbnailUrl || undefined"
             class="media-content media-video" :class="{ rotated: rotation % 180 !== 0 }"
             :style="{ transform: 'rotate(' + rotation + 'deg)' }" :controls="!mobileViewer" playsinline webkit-playsinline
-            preload="metadata" @loadedmetadata="onVideoMetadata" @error="onVideoError" @playing="playBlocked = false; videoPaused = false"
+            preload="metadata" @loadedmetadata="onVideoMetadata" @error="onVideoError" @playing="playBlocked = false; videoPaused = false" @ended="videoPaused = true; controlsVisible = true"
             @timeupdate="rememberVideoPosition" @seeking="rememberVideoPosition" @ratechange="rememberVideoPosition" @play="onVideoPlay" @pause="onVideoPause" @click.stop="onVideoTap" />
           <div v-if="videoError" class="media-error" role="alert" @pointerdown.stop @click.stop>
             <p>视频无法播放或连接已失效</p>
@@ -448,6 +448,7 @@ async function toggleFullscreen() {
   if (!video) return
   try {
     if (document.fullscreenElement) await document.exitFullscreen?.()
+    else if (mobileViewer.value && overlay.value?.requestFullscreen) await overlay.value.requestFullscreen()
     else if (video.requestFullscreen) await video.requestFullscreen()
     else video.webkitEnterFullscreen?.()
   } catch { /* native video fullscreen control remains available */ }
@@ -458,7 +459,7 @@ function releaseVideo(video: HTMLVideoElement | null = previousVideo) {
   // Removing the source before Vue replaces/unmounts the node terminates
   // outstanding media fetches and frees the decoder immediately.
   try { video.pause(); video.removeAttribute('src'); video.removeAttribute('poster'); video.load() } catch { /* already detached */ }
-  if (document.fullscreenElement === video) void document.exitFullscreen?.().catch(() => undefined)
+  if (document.fullscreenElement === video || document.fullscreenElement === overlay.value) void document.exitFullscreen?.().catch(() => undefined)
 }
 function navigate(delta: -1 | 1) {
   const item = collection.value[activeIndex.value + delta]
@@ -489,6 +490,7 @@ function onKeydown(event: KeyboardEvent) {
     }
     return
   }
+  if (mobileViewer.value && current.value.type === 'video' && (event.key === ' ' || event.key === 'Spacebar') && (event.target === overlay.value || event.target === videoEl.value)) { event.preventDefault(); controlsVisible.value = true; toggleVideoPlayback(); return }
   if (event.target === videoEl.value || event.target instanceof HTMLSelectElement || event.target instanceof HTMLInputElement) return
   if (event.key === 'ArrowLeft' && canPrevious.value) { event.preventDefault(); navigate(-1) }
   else if (event.key === 'ArrowRight' && canNext.value) { event.preventDefault(); navigate(1) }
