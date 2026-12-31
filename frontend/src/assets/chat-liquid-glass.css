@@ -174,7 +174,8 @@
     background:var(--chat-glass);backdrop-filter:blur(24px) saturate(155%);-webkit-backdrop-filter:blur(24px) saturate(155%);
   }
 }
-:root .message-action-menu .message-action-item{color:var(--chat-label);border-radius:13px;min-height:44px;font-weight:500}
+:root .message-action-menu{border-radius:17px}
+:root .message-action-menu .message-action-item{color:var(--chat-label);border-radius:11px;min-height:49px;font-weight:500}
 :root .message-action-menu .message-action-item:is(:hover,:focus-visible,:active){background:var(--chat-selected);outline:none}
 :root .attachment-overlay .attachment-dialog {max-height:min(680px,calc(100dvh - 40px))}
 :root .attachment-dialog :is(.attachment-head,.attachment-actions){border-color:var(--chat-line)}

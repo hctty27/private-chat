@@ -14,8 +14,8 @@ function mountMenu(options: { x?: number; y?: number } = {}) {
     props: {
       visible: true,
       actions: ['copy', 'retry'],
-      x: options.x ?? 40,
-      y: options.y ?? 60,
+      anchor: { left: options.x ?? 40, right: (options.x ?? 40) + 100, top: options.y ?? 60, bottom: (options.y ?? 60) + 30, x: options.x ?? 40 },
+      keyboard: true,
     },
     global: { stubs: { teleport: true } },
   })
@@ -35,6 +35,7 @@ describe('MessageActionMenu', () => {
   it('focuses the first action when opened', async () => {
     const wrapper = mountMenu()
     await wrapper.vm.$nextTick()
+    await wrapper.vm.$nextTick()
 
     expect(document.activeElement?.textContent).toContain('复制')
   })
@@ -42,14 +43,15 @@ describe('MessageActionMenu', () => {
   it('moves focus through actions with arrow keys', async () => {
     const wrapper = mountMenu()
     await wrapper.vm.$nextTick()
+    await wrapper.vm.$nextTick()
 
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }))
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
     expect(document.activeElement?.textContent).toContain('重试')
 
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }))
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
     expect(document.activeElement?.textContent).toContain('复制')
 
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }))
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }))
     expect(document.activeElement?.textContent).toContain('重试')
   })
 
@@ -65,8 +67,10 @@ describe('MessageActionMenu', () => {
 
   it('closes on Escape', async () => {
     const wrapper = mountMenu()
-
+    await wrapper.vm.$nextTick()
+    await wrapper.vm.$nextTick()
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await wrapper.vm.$nextTick()
     await wrapper.vm.$nextTick()
 
     expect(wrapper.emitted('close')).toHaveLength(1)
@@ -75,16 +79,25 @@ describe('MessageActionMenu', () => {
   it('closes on an outside pointer interaction', async () => {
     const wrapper = mountMenu()
 
-    await wrapper.get('.message-action-overlay').trigger('pointerdown')
+    await wrapper.vm.$nextTick()
+    await wrapper.vm.$nextTick()
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    await wrapper.vm.$nextTick()
+    await wrapper.vm.$nextTick()
 
     expect(wrapper.emitted('close')).toHaveLength(1)
   })
 
-  it('clamps negative desktop coordinates to the viewport inset', () => {
-    const wrapper = mountMenu({ x: -100, y: -50 })
-    const style = wrapper.get('.message-action-menu').attributes('style')
-
-    expect(style).toContain('left: 8px')
-    expect(style).toContain('top: 8px')
+  it('does not steal focus for a pointer invocation', async () => {
+    const wrapper = mountMenu()
+    await wrapper.setProps({ visible: false })
+    const input = document.createElement('input')
+    document.body.append(input)
+    input.focus()
+    await wrapper.setProps({ keyboard: false, visible: true })
+    await wrapper.vm.$nextTick()
+    await wrapper.vm.$nextTick()
+    expect(document.activeElement).toBe(input)
+    input.remove()
   })
 })

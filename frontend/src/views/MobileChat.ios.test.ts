@@ -83,27 +83,19 @@ describe('MobileChat voice call isolation', () => {
 })
 
 describe('MobileChat message actions', () => {
-  it('opens the existing action menu from a touch double tap for every message type', () => {
-    expect(mobileChatSource).toContain('const doubleTap = useDoubleTap<Message>((message, point) => {')
-    expect(mobileChatSource).toContain('openMessageMenuAt(point.x, point.y, message)')
-    expect(mobileChatSource).toContain('function onMessagePointerDown(event: PointerEvent, message: Message) {\n  doubleTap.start(event, message)')
-    expect(mobileChatSource).not.toContain('message.msgType !== 1 && message.msgType !== 4')
+  it('uses shared bubble-scoped touch long press and right-click without double tap', () => {
+    expect(mobileChatSource).toContain('const messageContext = useMessageContextMenu()')
+    expect(mobileChatSource).toContain('@pointerdown="messageContext.pointerDown($event, message)"')
+    expect(mobileChatSource).toContain('@contextmenu="messageContext.contextMenu($event, message)"')
+    expect(mobileChatSource).toContain('@keydown="messageContext.keydown($event, message)"')
+    expect(mobileChatSource).not.toContain('doubleTap')
   })
-
-  it('defers media and file single-tap actions so a double tap can win', () => {
-    expect(mobileChatSource).toContain('const clickAt = Date.now()')
-    expect(mobileChatSource).toContain('if (suppressNativeClickUntil > clickAt) return')
-    expect(mobileChatSource).toContain('}, 340)')
-  })
-
-  it('lets voice taps reach the message double-tap recognizer and defers playback', () => {
-    expect(mobileChatSource).toContain(':voice-tap-delay-ms="340"')
-    expect(mobileChatSource).toContain(':suppress-voice-playback-until="voicePlaybackSuppressedUntil"')
-    expect(mobileChatSource).toContain('voicePlaybackSuppressedUntil.value = until')
+  it('keeps media and file single-tap actions immediate', () => {
+    expect(mobileChatSource).toContain('void openPreview(url, type, posterUrl)')
+    expect(mobileChatSource).not.toContain('}, 340)')
+    expect(mobileChatSource).not.toContain('voice-tap-delay-ms')
+    expect(mobileChatSource).not.toContain('guardNativeMessageClick')
     expect(audioMessageSource).toContain('@click.stop="requestTogglePlayback"')
-    expect(audioMessageSource).not.toContain('@pointerdown.stop')
-    expect(audioMessageSource).toContain('if (props.suppressPlaybackUntil > clickAt) return')
-    expect(audioMessageSource).toContain('touch-action: manipulation')
   })
 })
 
