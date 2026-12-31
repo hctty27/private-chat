@@ -4,7 +4,7 @@ Never invokes the real application backend, account or object store.
 Start Vite on loopback, then pass its URL via PRIVATE_CHAT_VIEWER_URL.
 """
 import os, pathlib, subprocess, tempfile, time, urllib.parse, urllib.request, struct, zlib, threading, http.server
-from playwright.sync_api import sync_playwright, expect
+from playwright.sync_api import sync_playwright, expect, TimeoutError as PlaywrightTimeoutError
 
 ORIGIN=os.environ.get('PRIVATE_CHAT_VIEWER_URL','http://127.0.0.1:4176')
 OUT=pathlib.Path(os.environ.get('PRIVATE_CHAT_VIEWER_OUT','/tmp/private-chat-viewer-preview'))
@@ -106,8 +106,26 @@ def exercise(browser,engine,video,mime,mobile):
     expect(page.locator('#selected')).to_have_text('video-3')
     media=page.locator('video')
     page.wait_for_function("()=>document.querySelector('video')?.readyState>=2",timeout=20000)
-    if page.get_by_role('button',name='播放视频').is_visible():page.get_by_role('button',name='播放视频').click()
-    page.wait_for_function("()=>document.querySelector('video')?.currentTime>0.1",timeout=10000)
+    # Autoplay recovery may replace a visible fallback while Playwright waits
+    # for its next stable frame. Race the real playback state against the
+    # fallback becoming actionable; never require clicking an already removed
+    # button and never accept absence of that button as successful playback.
+    fallback=page.get_by_role('button',name='播放视频')
+    deadline=time.monotonic()+12
+    clicked=False
+    while time.monotonic()<deadline:
+        state=media.evaluate('e=>({time:e.currentTime,paused:e.paused,ready:e.readyState,error:e.error?.code??null})')
+        if state['time']>0.1:break
+        if not clicked and fallback.is_visible():
+            try:
+                fallback.click(timeout=700)
+                clicked=True
+            except PlaywrightTimeoutError:
+                # The following iteration observes real native playback,
+                # or retries only a still-visible actionable fallback.
+                pass
+        page.wait_for_timeout(100)
+    page.wait_for_function("()=>document.querySelector('video')?.currentTime>0.1",timeout=1000)
     assert hits.count('/api/files/3/video')>=2, hits
     # WebKit may load a short local MP4 in one request; exercise explicit
     # byte-range HTTP in that engine as well, without claiming native seeking
