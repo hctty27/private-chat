@@ -13,8 +13,9 @@
 
     <div v-else class="chat-page" :class="{ 'keyboard-open': keyboardOpen }" :style="chatPageStyle">
       <div class="chat-head">
-        <button class="back tap-target" type="button" aria-label="返回消息列表" @click="requestBack">‹</button>
+        <button class="back tap-target" type="button" aria-label="返回消息列表" @click="requestBack"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14 5-7 7 7 7"/></svg></button>
         <div class="ch-info">
+          <div class="ch-avatar" aria-hidden="true">{{ chatStore.currentContact?.nickname?.[0] }}</div>
           <div class="ch-name">{{ chatStore.currentContact?.nickname }}</div>
           <div class="ch-status">{{ chatStore.currentContact ? formatContactPresence(chatStore.currentContact) : '' }}</div>
         </div>
@@ -176,13 +177,13 @@
           @cancel="clearReply"
         />
         <div class="input-row">
-          <button class="ibtn tap-target" :class="{ on: emojiOpen }" type="button" aria-label="表情" @click="toggleEmoji">😊</button>
+          <button class="ibtn tap-target" :class="{ on: emojiOpen }" type="button" aria-label="表情" @click="toggleEmoji"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.8"/><path d="M8.2 13.8c.9 1.3 2.2 1.9 3.8 1.9s3-.6 3.8-1.9"/><path d="M9 9.4h.01M15 9.4h.01" stroke-width="3"/></svg></button>
           <VoiceRecorderButton
             @recording-start="prepareVoiceRecording"
             @recorded="onVoiceRecorded"
             @warning="ElMessage.warning($event)"
           />
-          <button class="ibtn tap-target" type="button" aria-label="添加附件" @click="fileEl?.click()">＋</button>
+          <button class="ibtn tap-target" type="button" aria-label="添加附件" @click="fileEl?.click()"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
           <input ref="fileEl" type="file" multiple hidden @change="onFile" />
           <textarea
             ref="inputEl"
@@ -203,7 +204,7 @@
             @pointerdown="preserveInputFocus"
             @mousedown="preserveInputFocus"
             @click="send"
-          >发送</button>
+          ><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg><span class="sr-only">发送</span></button>
         </div>
       </div>
 
