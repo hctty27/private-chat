@@ -10,9 +10,18 @@ describe('initial virtual row geometry',()=>{
     expect(short).toBeCloseTo(47.2)
     expect(estimateMessageRow(message({content:'短消息\n第二行'}),prev,390,true)).toBeGreaterThan(short)
     const legacy=estimateMessageRow(message({msgType:2}),prev,390,true)
-    expect(legacy).toBeCloseTo(171)
+    expect(legacy).toBeCloseTo(126)
     const portrait=estimateMessageRow(message({msgType:2,mediaWidth:600,mediaHeight:1200}),prev,390,true)
     expect(portrait).toBeGreaterThan(legacy)
     expect(estimateMessageRow(message({msgType:2,mediaWidth:600,mediaHeight:1200,thumbnailAvailable:true}),prev,390,true)).toBe(portrait)
   })
+  it('reserves exactly the same compact quote strip for text and visual media', () => {
+    const prev=message({})
+    const reply={messageId:2,senderId:2,msgType:1 as const,content:'hello',fileName:null}
+    for (const msgType of [1,2,5] as const) {
+      const row=message({msgType,mediaWidth:600,mediaHeight:1000})
+      expect(estimateMessageRow({...row,reply},prev,390,true)-estimateMessageRow(row,prev,390,true)).toBeCloseTo(34)
+    }
+  })
+
 })

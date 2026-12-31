@@ -188,14 +188,7 @@
 :root .attachment-dialog .attachment-actions .secondary{background:var(--chat-control);border-color:var(--chat-line);color:var(--chat-label)}
 :root .attachment-dialog .attachment-actions button:disabled{opacity:.5;cursor:not-allowed}
 :root .attachment-dialog button:focus-visible,:root .logout-confirm-box button:focus-visible{outline:2px solid var(--chat-accent);outline-offset:2px}
-:root .chat-page .reply-composer-bar{border-color:var(--chat-line);margin:0 8px}
-:root .chat-page .reply-composer-copy{border-left-color:var(--chat-accent)}
-:root .chat-page .reply-composer-sender{color:var(--chat-accent)}
-:root .chat-page .reply-composer-summary{color:var(--chat-secondary)}
-:root .chat-page .bubble .message-reply-quote{color:inherit;background:rgba(127,140,159,.14);border-left-color:currentColor;border-radius:9px}
-:root .chat-page .bubble .reply-sender{color:inherit;opacity:.94}
-:root .chat-page .bubble .reply-summary{color:inherit;opacity:.8}
-:root .chat-page .bubble.mine .message-reply-quote{background:rgba(0,36,91,.19)}
+:root .chat-page .reply-composer-bar{border-color:var(--chat-line);margin:0 8px;background:var(--chat-picker-glass,var(--chat-glass-fallback));color:var(--chat-secondary)}
 :root .chat-page .bubble.his .file-link small{color:var(--chat-secondary)}
 :root .chat-page .media-fallback{background:var(--chat-control);color:var(--chat-label)}
 :root .chat-page .media-fallback small{color:var(--chat-secondary)}

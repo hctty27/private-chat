@@ -161,6 +161,8 @@ def exercise(browser,mobile,dark,width):
         image.click(button='right');expect(menu).to_be_visible();expect(page.locator('.media-overlay')).to_have_count(0)
         page.locator('.ch-name').click();image.click()
     expect(page.locator('.media-overlay')).to_be_visible()
+    if mobile and not page.get_by_role('button',name='关闭预览').is_visible():
+        page.locator('.image-stage').click(position={'x': 12, 'y': 12})
     page.get_by_role('button',name='关闭预览').click()
     expect(page.locator('.media-overlay')).to_have_count(0)
     audio=page.locator('.message-item[data-msg-id="14"] .audio-message')

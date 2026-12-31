@@ -110,12 +110,7 @@
                   @contextmenu="messageContext.contextMenu($event, message)"
                   @keydown="messageContext.keydown($event, message)"
                 >
-                  <MessageReplyQuote
-                    v-if="message.replyTo"
-                    :reply="message.replyTo"
-                    :sender-name="replySenderName(message.replyTo.senderId)"
-                    @jump="jumpToReply(message.replyTo.messageId)"
-                  />
+
                   <template v-if="message.msgType === 1"><span class="message-text">{{ message.content }}</span></template>
                   <template v-else-if="message.msgType === 4"><span class="emoji-big">{{ message.content }}</span></template>
                   <MediaMessageCard
@@ -139,6 +134,13 @@
                     </div>
                   </template>
                 </div>
+                <MessageReplyQuote
+                  v-if="message.replyTo"
+                  :reply="message.replyTo"
+                  :sender-name="replySenderName(message.replyTo.senderId)"
+                  :source="replySources.get(message.replyTo.messageId)"
+                  @jump="jumpToReply(message.replyTo.messageId)"
+                />
                 <div v-if="shouldShowMessageStatus(index) && !hasInlineMediaStatus(message)" class="read-tag">
                   <MessageStatusIndicator
                     :status="message.localStatus"
@@ -306,6 +308,7 @@ const IncomingCallOverlay = defineAsyncComponent(() => import('../components/Inc
 const VoiceCallOverlay = defineAsyncComponent(() => import('../components/VoiceCallOverlay.vue'))
 
 const chatStore = useChatStore()
+const replySources = computed(() => new Map(chatStore.messages.map(message => [message.id, message])))
 const callStore = useCallStore()
 const userStore = useUserStore()
 const router = useRouter()

@@ -8,12 +8,12 @@ export function estimateMessageRow(item: Message, previous: Message | undefined,
   const padding = mobile ? 6 : 8
   const status = item.localStatus ? 18 : 0
   const time = shouldShowTimeSeparator(item.createdAt, previous?.createdAt || null) ? 32 : 0
-  const reply = item.replyTo ? 44 : 0
+  const reply = item.replyTo ? 34 : 0
   let content: number
   switch (item.msgType) {
     case 2:
     case 5:
-      content = mediaFrame(item, item.msgType === 5, viewportWidth).height + (item.replyTo ? 18 : 0)
+      content = mediaFrame(item, item.msgType === 5, viewportWidth, mobile).height
       break
     case 6:
       content = mobile ? 44 : 42

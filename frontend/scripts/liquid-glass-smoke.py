@@ -211,6 +211,8 @@ def test_case(p,width,height,scheme,mobile,entry=False):
         page.locator('.image-card').first.scroll_into_view_if_needed()
         page.locator('.image-card').first.click();page.locator('.media-overlay').wait_for(timeout=8000)
         page.wait_for_function("document.querySelector('.media-img')?.naturalWidth === 16")
+        if mobile and not page.get_by_role('button',name='关闭预览').is_visible():
+            page.locator('.image-stage').click(position={'x': 12, 'y': 12})
         page.get_by_role('button',name='关闭预览').click()
         page.locator('.media-overlay').wait_for(state='hidden')
         # Emoji pane and attach dialog, cancel then send a local synthetic file.
