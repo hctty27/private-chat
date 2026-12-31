@@ -155,3 +155,74 @@
     :root .mobile-root .contact-page .cl-header{background:var(--chat-glass-fallback);backdrop-filter:none;-webkit-backdrop-filter:none}
   }
 }
+
+/* Secondary controls share the same material vocabulary. Teleported dialogs
+   are explicitly named, so the public cover page is intentionally untouched. */
+:root :is(.attachment-dialog,.message-action-menu,.private-login .login-glass-card) {
+  background:var(--chat-glass-fallback);color:var(--chat-label);border:1px solid var(--chat-glass-border);
+  border-radius:24px;box-shadow:var(--chat-glass-shadow),0 0 0 1px var(--chat-glass-outline);
+}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  :root :is(.attachment-dialog,.message-action-menu,.private-login .login-glass-card) {
+    background:var(--chat-glass);backdrop-filter:blur(24px) saturate(155%);-webkit-backdrop-filter:blur(24px) saturate(155%);
+  }
+}
+:root .message-action-menu .message-action-item{color:var(--chat-label);border-radius:13px;min-height:44px;font-weight:500}
+:root .message-action-menu .message-action-item:is(:hover,:focus-visible,:active){background:var(--chat-selected);outline:none}
+:root .attachment-overlay .attachment-dialog {max-height:min(680px,calc(100dvh - 40px))}
+:root .attachment-dialog :is(.attachment-head,.attachment-actions){border-color:var(--chat-line)}
+:root .attachment-dialog :is(.attachment-preview,.batch-preview-item){background:var(--chat-bubble);border-radius:16px}
+:root .attachment-dialog :is(.attachment-meta,.recipient,.video-light-preview small){color:var(--chat-secondary)}
+:root .attachment-dialog :is(.attachment-meta strong,.recipient strong,.video-light-preview strong){color:var(--chat-label)}
+:root .attachment-dialog .dialog-close{color:var(--chat-secondary);border-radius:50%}
+:root .attachment-dialog .attachment-actions button{border-radius:22px;min-height:44px}
+:root .attachment-dialog .attachment-actions .primary{background:#0878e9;color:#fff}
+:root .attachment-dialog .attachment-actions .secondary{background:var(--chat-control);border-color:var(--chat-line);color:var(--chat-label)}
+:root .attachment-dialog .attachment-actions button:disabled{opacity:.5;cursor:not-allowed}
+:root .attachment-dialog button:focus-visible,:root .logout-confirm-box button:focus-visible{outline:2px solid var(--chat-accent);outline-offset:2px}
+:root .chat-page .reply-composer-bar{border-color:var(--chat-line);margin:0 8px}
+:root .chat-page .reply-composer-copy{border-left-color:var(--chat-accent)}
+:root .chat-page .reply-composer-sender{color:var(--chat-accent)}
+:root .chat-page .reply-composer-summary{color:var(--chat-secondary)}
+:root .chat-page .bubble .message-reply-quote{color:inherit;background:rgba(127,140,159,.14);border-left-color:currentColor;border-radius:9px}
+:root .chat-page .bubble .reply-sender{color:inherit;opacity:.94}
+:root .chat-page .bubble .reply-summary{color:inherit;opacity:.8}
+:root .chat-page .bubble.mine .message-reply-quote{background:rgba(0,36,91,.19)}
+:root .chat-page .bubble.his .file-link small{color:var(--chat-secondary)}
+:root .chat-page .media-fallback{background:var(--chat-control);color:var(--chat-label)}
+:root .chat-page .media-fallback small{color:var(--chat-secondary)}
+:root .chat-page .new-message-button{background:#0878e9}
+:root .chat-page .connection-notice{margin-top:15px;border-radius:16px}
+:root .mobile-root .chat-page .connection-notice{margin-top:0}
+:root .logout-confirm-box :is(.el-message-box__title,.el-message-box__content){color:var(--chat-label)}
+:root .logout-confirm-box .el-message-box__btns button{border-radius:18px}
+:root .private-login{background:var(--chat-sidebar);color:var(--chat-label)}
+:root .private-login .login-glass-card{padding:clamp(22px,6vw,32px)}
+:root .private-login .login-glass-card :is(h1,label){color:var(--chat-label)}
+:root .private-login .login-glass-card p{color:var(--chat-secondary)}
+:root .private-login .el-input__wrapper{background:var(--chat-control);border-radius:14px;box-shadow:0 0 0 1px var(--chat-line) inset}
+:root .private-login .el-input__wrapper.is-focus{box-shadow:0 0 0 2px var(--chat-accent) inset}
+:root .private-login .el-input__inner{color:var(--chat-label)}
+:root .private-login .el-input__inner::placeholder{color:var(--chat-secondary)}
+:root .private-login .login-primary{min-height:44px;border-radius:22px;background:#0878e9;border:0;color:white}
+@media (pointer:coarse),(max-width:767px) {
+  :root .mobile-root .chat-page .new-message-entry{bottom:calc(var(--composer-height,70px) + 22px + env(safe-area-inset-bottom))}
+  :root .mobile-root .chat-page.keyboard-open .new-message-entry{bottom:calc(var(--composer-height,70px) + 16px)}
+  :root .mobile-root .chat-page .chat-head{margin-left:max(10px,env(safe-area-inset-left));margin-right:max(10px,env(safe-area-inset-right))}
+  :root .mobile-root .chat-page .input-bar{margin-left:max(9px,env(safe-area-inset-left));margin-right:max(9px,env(safe-area-inset-right))}
+  :root .attachment-overlay .attachment-dialog{max-height:calc(100dvh - 24px - env(safe-area-inset-bottom))}
+}
+@media (max-height:480px) and (pointer:coarse) {
+  :root .mobile-root .chat-page:not(.keyboard-open) .chat-head{min-height:64px}
+  :root .mobile-root .chat-page .ch-avatar{width:26px;height:26px}
+}
+@media (prefers-reduced-motion:reduce) {
+  :root :is(.attachment-overlay,.message-action-overlay,.private-login,.centered-toast) * {animation-duration:.01ms!important;transition-duration:.01ms!important}
+  :root :is(.attachment-overlay,.message-action-overlay){animation-duration:.01ms!important;transition-duration:.01ms!important}
+}
+@media (prefers-reduced-transparency:reduce),(prefers-contrast:more) {
+  :root :is(.attachment-dialog,.message-action-menu,.private-login .login-glass-card) {
+    background:var(--chat-glass-fallback);backdrop-filter:none;-webkit-backdrop-filter:none;
+  }
+  :root :is(.incoming-call-overlay,.voice-call-overlay:not(.video)){background:#18181b;backdrop-filter:none;-webkit-backdrop-filter:none}
+}
