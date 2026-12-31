@@ -6,6 +6,7 @@ import { installSessionRedirect } from './auth/session'
 import { installSessionRecovery } from './auth/sessionRecovery'
 import { installSessionKeepAlive } from './auth/sessionKeepAlive'
 import './assets/main.css'
+import './assets/chat-liquid-glass.css'
 
 const app = createApp(App)
 app.use(createPinia())

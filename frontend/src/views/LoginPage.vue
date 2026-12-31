@@ -1,7 +1,7 @@
 <template>
-  <div class="h-full min-h-0 overflow-y-auto bg-gradient-to-br from-orange-100 to-pink-100">
+  <div class="private-login h-full min-h-0 overflow-y-auto">
     <div class="min-h-full flex items-center justify-center p-4">
-      <div class="w-full max-w-sm bg-white rounded-2xl shadow-xl p-8">
+      <div class="login-glass-card w-full max-w-sm rounded-2xl p-8">
         <div class="text-center mb-8">
           <h1 class="text-2xl font-bold text-gray-800">登录</h1>
           <p class="mt-2 text-sm text-gray-500">欢迎回来，请登录您的账号</p>
@@ -39,10 +39,9 @@
           <el-button
             type="primary"
             size="large"
-            class="w-full"
+            class="w-full login-primary"
             :loading="loading"
             @click="handleLogin"
-            style="width: 100%; background: linear-gradient(135deg, #f97316, #ec4899); border: none;"
           >
             登录
           </el-button>

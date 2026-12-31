@@ -3,7 +3,7 @@
     <div class="cl-header">
       <h2>消息</h2>
       <div class="cl-header-right">
-        <span class="ws-dot" :class="{ on: wsConnected }"></span>
+        <span class="ws-dot" :class="{ on: wsConnected }" :title="wsConnected ? '已连接' : '连接中'"></span>
         <button class="logout-btn tap-target" type="button" @click="handleLogout">退出</button>
       </div>
     </div>
@@ -16,7 +16,7 @@
         @focus="searching = true"
         @blur="onSearchBlur"
       />
-      <span class="cl-search-icon">🔍</span>
+      <span class="cl-search-icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.7"/><path d="m16 16 4 4"/></svg></span>
     </div>
 
     <div class="cl-list">
