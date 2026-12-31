@@ -47,6 +47,9 @@ def run(browser,engine,mobile,width,dark):
         box=q.bounding_box(); assert box and 28<=box['height']<=32 and box['width']<=340,box
         assert q.evaluate('e=>e.getBoundingClientRect().right<=innerWidth+1')
     assert state['original']==0 and state['preview']==0,state
+    if not mobile:
+        insets=page.evaluate('''()=>{const p=document.querySelector('.chat-main').getBoundingClientRect(); const left=document.querySelector('[data-msg-id="100"] .bubble').getBoundingClientRect();const right=document.querySelector('[data-msg-id="99"] .bubble').getBoundingClientRect();return [left.left-p.left,p.right-right.right]}''')
+        assert all(16<=x<=25 for x in insets),insets
     name=f'{engine}-'+('mobile' if mobile else 'desktop')+('-dark' if dark else '-light')
     page.screenshot(path=str(OUT/f'{name}-quotes.png'),animations='disabled')
     b=row.locator('.bubble');b.focus();before=geometry(page)

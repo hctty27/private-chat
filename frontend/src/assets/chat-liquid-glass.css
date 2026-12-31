@@ -82,6 +82,7 @@
 :root .chat-page .back {border:0;box-shadow:none;background:transparent;color:var(--chat-label);border-radius:12px}
 :root .chat-page .chat-head-actions button:not(:disabled):hover,:root .chat-page .back:hover {background:var(--chat-selected)}
 :root .chat-page .msg-scroll {padding:24px clamp(18px,4vw,54px) 24px;background:var(--chat-paper);min-height:0}
+:root .chat-page:has(.sidebar) .msg-scroll{padding-inline:18px}
 :root .chat-page .msg {padding-bottom:10px}
 :root .chat-page .bubble {max-width:min(76%,560px);border-radius:20px;padding:10px 14px;font-size:16px;line-height:1.48}
 :root .chat-page .bubble.mine{background:#0878e9;color:#fff;border-bottom-right-radius:7px}
