@@ -29,6 +29,7 @@ def run(browser,engine,mobile,width,dark):
             if d['type']=='heartbeat':sock.send(json.dumps({'type':'heartbeat_ack','data':{}}))
             elif d['type']=='chat':
                 sent.append(d['data'])
+                if d['data'].get('replyToMessageId') != 100:return # never fabricate an authoritative quote if the client omitted its ID
                 message=dict(f.msg(101),**d['data'])
                 message.update(senderId=1,receiverId=2,isRead=0,replyTo=quote(f.data[99]),replyToMessageId=100)
                 sock.send(json.dumps({'type':'chat','data':message}))
@@ -69,9 +70,14 @@ def run(browser,engine,mobile,width,dark):
     # Return to the existing exact quote, send a new one, preserve actual ID.
     page.locator('.new-message-button').click()
     expect(row).to_be_visible()
+    page.wait_for_timeout(650) # settle the actual smooth return to latest before opening menu
     b.focus();page.keyboard.press('Shift+F10');page.get_by_role('menuitem',name='引用').click()
+    expect(bar).to_be_visible()
+    expect(bar.locator('.reply-composer-summary')).to_have_text('好的，我记住啦。')
     page.locator('textarea.txt').fill('这是新的引用回复')
+    expect(bar).to_be_visible()
     page.get_by_role('button',name='发送').click()
+    assert len(sent)==1 and sent[0].get('replyToMessageId')==100,sent
     expect(page.locator('[data-msg-id="101"] .message-reply-quote')).to_be_visible(timeout=10000)
     expect(bar).to_have_count(0)
     assert len(sent)==1 and sent[0].get('replyToMessageId')==100,sent
