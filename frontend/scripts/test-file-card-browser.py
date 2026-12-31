@@ -44,6 +44,7 @@ def run(browser, width, mobile, dark=False):
         assert box and box["height"]<=65 and box["width"]<=(216 if mobile else 224)+1,(i,box)
         assert box["x"]>=0 and box["x"]+box["width"]<=width+1,(i,box)
         assert card.locator(".file-title").evaluate("e=>e.clientHeight<=32")
+    page.screenshot(path=str(fixture.OUT/f"file-card-{width}-{'dark' if dark else 'light'}.png"),animations="disabled")
     file=page.locator('[data-msg-id="6"] .file-link')
     expect(file).to_have_attribute("href",data[-1]["fileUrl"])
     assert not file_requests
@@ -61,7 +62,9 @@ def run(browser, width, mobile, dark=False):
     with page.expect_download() as download_info:
         if mobile: file.tap()
         else: file.click()
-    assert download_info.value.suggested_filename=="fixture.bin"
+    artifact=download_info.value
+    assert artifact.url==data[-1]["fileUrl"], artifact.url
+    assert artifact.path().read_bytes()==b"synthetic private file", (artifact.suggested_filename, file_requests)
     assert file_requests==[data[-1]["fileUrl"]], file_requests
     # A real local upload is admitted into the queue; failure and retry/cancel
     # remain the existing actions. No real object storage or credentials.
@@ -73,11 +76,14 @@ def run(browser, width, mobile, dark=False):
     expect(local.locator(".message-status")).to_contain_text("上传中")
     expect(local.get_by_role("button",name="取消",exact=True)).to_be_visible()
     assert not local.locator(".file-link").count()
+    for _ in range(30):
+        if pending: break
+        page.wait_for_timeout(100)
     assert pending
     pending.pop(0).fulfill(content_type="application/json",body=json.dumps({"code":500,"message":"合成失败"}))
     expect(local.locator(".message-status")).to_contain_text("发送失败")
     expect(local.get_by_role("button",name="重试",exact=True)).to_be_visible()
-    page.screenshot(path=str(fixture.OUT/f"file-card-{width}-{'dark' if dark else 'light'}.png"),animations="disabled")
+    page.screenshot(path=str(fixture.OUT/f"file-card-status-{width}-{'dark' if dark else 'light'}.png"),animations="disabled")
     local.get_by_role("button",name="重试",exact=True).click()
     expect(local.locator(".message-status")).to_contain_text("上传中")
     local.get_by_role("button",name="取消",exact=True).click()
