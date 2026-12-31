@@ -60,6 +60,12 @@ jobs:
             sleep 1
           done
           python -u scripts/test-media-viewer-browser.py
+          # Use the runner's full Chrome when available for proprietary H.264.
+          if command -v google-chrome >/dev/null; then
+            PRIVATE_CHAT_CHROMIUM_BIN="$(command -v google-chrome)" python -u scripts/test-media-resume-browser.py
+          else
+            python -u scripts/test-media-resume-browser.py
+          fi
       - uses: actions/upload-artifact@v4
         if: success()
         with:

@@ -8,6 +8,7 @@ const items: PreviewMediaItem[] = [
   { id: 'image-2', type: 'image', url: '/api/files/2/original', thumbnailUrl: '/api/files/2/thumbnail', fileName: '测试图片二.png', width: 500, height: 800 },
   { id: 'video-3', type: 'video', url: '/api/files/3/video', posterUrl: '/api/files/3/thumbnail', fileName: '测试视频', durationMs: 6000 },
   { id: 'video-4', type: 'video', url: '/api/files/4/unsupported', fileName: '不支持的视频' },
+  { id: 'video-5', type: 'video', url: '/api/files/5/seek-video', fileName: '长视频续播测试', durationMs: 40000 },
 ]
 createApp({
   setup() {

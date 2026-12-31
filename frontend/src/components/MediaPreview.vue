@@ -49,7 +49,7 @@
             class="media-content media-video" :class="{ rotated: rotation % 180 !== 0 }"
             :style="{ transform: 'rotate(' + rotation + 'deg)' }" controls playsinline webkit-playsinline
             preload="metadata" @loadedmetadata="onVideoMetadata" @error="onVideoError" @playing="playBlocked = false"
-            @timeupdate="rememberVideoPosition" @ratechange="rememberVideoPosition" @play="onVideoPlay" @pause="onVideoPause" @click.stop />
+            @timeupdate="rememberVideoPosition" @seeking="rememberVideoPosition" @ratechange="rememberVideoPosition" @play="onVideoPlay" @pause="onVideoPause" @click.stop />
           <div v-if="videoError" class="media-error" role="alert" @pointerdown.stop @click.stop>
             <p>视频无法播放或连接已失效</p>
             <button type="button" @click="retryVideo">重新连接并继续</button>
