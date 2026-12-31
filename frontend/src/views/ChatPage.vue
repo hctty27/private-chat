@@ -226,11 +226,11 @@
 
     <MediaPreview
       :visible="previewVisible"
-      :url="previewUrl"
-      :type="previewType"
-      :poster-url="previewPosterUrl"
-      :items="gallery.items.value"
-      :active-id="gallery.activeId.value ?? undefined"
+      :url="previewVisible ? previewUrl : ''"
+      :type="previewVisible ? previewType : 'image'"
+      :poster-url="previewVisible ? previewPosterUrl : ''"
+      :items="previewVisible ? gallery.items.value : undefined"
+      :active-id="previewVisible ? gallery.activeId.value ?? undefined : undefined"
       @select="gallery.select"
       @close="previewVisible = false"
     />

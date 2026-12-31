@@ -23,7 +23,7 @@ export function useChatMediaGallery(messages: () => Message[], contactId: () => 
       }]
     })
   })
-  const selected = computed(() => items.value.find(item => item.id === activeId.value))
+  const selected = computed(() => activeId.value === null ? undefined : items.value.find(item => item.id === activeId.value))
   function select(id: string | number) {
     if (!items.value.some(item => item.id === id)) return false
     activeId.value = id
@@ -35,7 +35,7 @@ export function useChatMediaGallery(messages: () => Message[], contactId: () => 
     return true
   }
   watch(contactId, () => { previewVisible.value = false; activeId.value = null }, { flush: 'sync' })
-  watch(selected, value => { if (!value) previewVisible.value = false })
+  watch(() => previewVisible.value ? selected.value : null, value => { if (previewVisible.value && !value) previewVisible.value = false })
   return { previewVisible, activeId, items, select, open, previewUrl: computed(() => selected.value?.url || ''),
     previewType: computed(() => selected.value?.type || 'image'), previewPosterUrl: computed(() => selected.value?.posterUrl || '') }
 }
