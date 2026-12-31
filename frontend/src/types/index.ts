@@ -39,7 +39,15 @@ export interface MessageReply {
   fileName: string | null
 }
 
-export interface Message {
+export interface MediaMetadata {
+  mediaWidth?: number | null
+  mediaHeight?: number | null
+  mediaDurationMs?: number | null
+  thumbnailAvailable?: boolean | null
+  previewAvailable?: boolean | null
+}
+
+export interface Message extends MediaMetadata {
   id: number
   conversationId?: string
   senderId: number
@@ -67,7 +75,7 @@ export interface MessagesResponse {
   nextCursor?: string
 }
 
-export interface FileUploadResponse {
+export interface FileUploadResponse extends MediaMetadata {
   fileId: number
   url: string
   fileName: string
@@ -93,6 +101,8 @@ export interface FilePresignUploadResponse extends FileUploadResponse {
   headers?: Record<string, string>
   thumbnailUploadUrl?: string
   thumbnailHeaders?: Record<string, string>
+  previewUploadUrl?: string
+  previewHeaders?: Record<string, string>
 }
 
 // WebSocket message types

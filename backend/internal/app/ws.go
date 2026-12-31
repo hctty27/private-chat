@@ -499,6 +499,7 @@ func (a *App) saveMessageWithReply(
 			return model.MessageDTO{}, err
 		}
 		msg.ReplyTo = replyTo
+		msg.File = attachment
 		return toMessageDTO(msg, a.loc), nil
 	}
 
@@ -508,12 +509,13 @@ func (a *App) saveMessageWithReply(
 	}
 	if result.RowsAffected == 1 {
 		msg.ReplyTo = replyTo
+		msg.File = attachment
 		return toMessageDTO(msg, a.loc), nil
 	}
 
 	var existing model.Message
 	if err := db.
-		Preload("ReplyTo").
+		Preload("ReplyTo").Preload("File").
 		Where("sender_id = ? AND client_msg_id = ?", senderID, *clientMsgID).
 		First(&existing).Error; err != nil {
 		return model.MessageDTO{}, err

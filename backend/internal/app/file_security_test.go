@@ -47,7 +47,7 @@ func (r *fakeFileRepository) FindByID(_ context.Context, id int64) (model.File, 
 	return file, nil
 }
 
-func (r *fakeFileRepository) MarkReady(_ context.Context, id, actualSize int64, detectedContentType string, confirmedAt time.Time) (model.File, error) {
+func (r *fakeFileRepository) MarkReady(_ context.Context, id, actualSize int64, detectedContentType string, confirmedAt time.Time, metadata model.FileMediaMetadata) (model.File, error) {
 	file, ok := r.files[id]
 	if !ok {
 		return model.File{}, errors.New("not found")
@@ -56,6 +56,7 @@ func (r *fakeFileRepository) MarkReady(_ context.Context, id, actualSize int64, 
 	file.DetectedContentType = &detectedContentType
 	file.Status = model.FileStatusReady
 	file.ConfirmedAt = &confirmedAt
+	file.FileMediaMetadata = metadata
 	r.files[id] = file
 	return file, nil
 }

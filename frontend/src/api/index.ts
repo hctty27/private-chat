@@ -1,5 +1,5 @@
 import axios from 'axios'
-import type { ApiResponse, LoginResponse, SessionResponse, Contact, MessagesResponse, FileUploadResponse, FilePresignUploadResponse, FileMultipartCompletedPart, WebRTCIceConfig, WebRTCStatus } from '../types'
+import type { ApiResponse, MediaMetadata, LoginResponse, SessionResponse, Contact, MessagesResponse, FileUploadResponse, FilePresignUploadResponse, FileMultipartCompletedPart, WebRTCIceConfig, WebRTCStatus } from '../types'
 import { forceLogout } from '../auth/session'
 
 const api = axios.create({
@@ -62,11 +62,12 @@ function createThumbnailBlob(
   source: CanvasImageSource,
   sourceWidth: number,
   sourceHeight: number,
+  maxEdge = thumbnailMaxEdge,
 ): Promise<Blob | null> {
   if (!sourceWidth || !sourceHeight) return Promise.resolve(null)
 
   const longestEdge = Math.max(sourceWidth, sourceHeight)
-  const scale = longestEdge > thumbnailMaxEdge ? thumbnailMaxEdge / longestEdge : 1
+  const scale = longestEdge > maxEdge ? maxEdge / longestEdge : 1
   const width = Math.max(1, Math.round(sourceWidth * scale))
   const height = Math.max(1, Math.round(sourceHeight * scale))
 
@@ -78,120 +79,108 @@ function createThumbnailBlob(
   context.drawImage(source, 0, 0, width, height)
 
   return new Promise<Blob | null>((resolve) => {
-    canvas.toBlob(resolve, 'image/jpeg', thumbnailQuality)
+    canvas.toBlob(blob => resolve(blob && blob.size <= 2 * 1024 * 1024 ? blob : null), 'image/jpeg', thumbnailQuality)
   })
 }
 
-async function createImageThumbnail(file: File): Promise<Blob | null> {
-  if (!file.type.startsWith('image/')) return null
+interface MediaArtifacts {
+  thumbnail?: Blob | null
+  preview?: Blob | null
+  mediaWidth?: number
+  mediaHeight?: number
+  mediaDurationMs?: number
+}
 
-  let bitmap: ImageBitmap | null = null
+function mediaDimensions(width: number, height: number): MediaArtifacts {
+  return width > 0 && height > 0 && width <= 16384 && height <= 16384 && width * height <= 100000000
+    ? { mediaWidth: width, mediaHeight: height } : {}
+}
+
+async function createImageArtifacts(file: File, preview: boolean): Promise<MediaArtifacts> {
+  const encode = async (source: CanvasImageSource, width: number, height: number): Promise<MediaArtifacts> => {
+    const metadata = mediaDimensions(width, height)
+    if (!metadata.mediaWidth) return metadata
+    const [thumbnail, viewing] = await Promise.all([
+      createThumbnailBlob(source, width, height),
+      preview && Math.max(width, height) > 1600 ? createThumbnailBlob(source, width, height, 1600) : Promise.resolve(null),
+    ])
+    return { ...metadata, thumbnail, preview: viewing }
+  }
   if (typeof createImageBitmap === 'function') {
+    let bitmap: ImageBitmap | null = null
     try {
       bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
-      return await createThumbnailBlob(bitmap, bitmap.width, bitmap.height)
-    } catch {
-      // Safari can expose createImageBitmap while failing on some camera/library images.
-    } finally {
-      bitmap?.close()
-    }
+      return await encode(bitmap, bitmap.width, bitmap.height)
+    } catch { /* fallback for Safari */ }
+    finally { bitmap?.close() }
   }
-
-  if (typeof URL.createObjectURL !== 'function') return null
   const objectUrl = URL.createObjectURL(file)
   try {
     const image = new Image()
     image.decoding = 'async'
     image.src = objectUrl
     await image.decode()
-    return await createThumbnailBlob(image, image.naturalWidth, image.naturalHeight)
-  } catch {
-    return null
-  } finally {
-    URL.revokeObjectURL(objectUrl)
-  }
+    return await encode(image, image.naturalWidth, image.naturalHeight)
+  } finally { URL.revokeObjectURL(objectUrl) }
 }
 
-
-function waitForVideoEvent(video: HTMLVideoElement, eventName: 'loadeddata' | 'seeked', timeoutMs = 4000) {
+function waitForMediaEvent(media: HTMLMediaElement, eventName: 'loadedmetadata' | 'loadeddata' | 'seeked', timeoutMs = 4000) {
   return new Promise<void>((resolve, reject) => {
-    const timer = window.setTimeout(() => {
-      cleanup()
-      reject(new Error(`video ${eventName} timeout`))
-    }, timeoutMs)
-
-    const onEvent = () => {
-      cleanup()
-      resolve()
-    }
-    const onError = () => {
-      cleanup()
-      reject(new Error('video preview load failed'))
-    }
     const cleanup = () => {
       window.clearTimeout(timer)
-      video.removeEventListener(eventName, onEvent)
-      video.removeEventListener('error', onError)
+      media.removeEventListener(eventName, onEvent)
+      media.removeEventListener('error', onError)
     }
-
-    video.addEventListener(eventName, onEvent, { once: true })
-    video.addEventListener('error', onError, { once: true })
+    const onEvent = () => { cleanup(); resolve() }
+    const onError = () => { cleanup(); reject(new Error('media preview load failed')) }
+    const timer = window.setTimeout(onError, timeoutMs)
+    media.addEventListener(eventName, onEvent, { once: true })
+    media.addEventListener('error', onError, { once: true })
   })
 }
 
-async function createVideoThumbnail(file: File): Promise<Blob | null> {
-  if (!file.type.startsWith('video/')) return null
-
+async function createTimedMediaArtifacts(file: File, poster: boolean): Promise<MediaArtifacts> {
   const objectUrl = URL.createObjectURL(file)
-  const video = document.createElement('video')
-  video.muted = true
-  video.playsInline = true
-  video.preload = 'auto'
-  video.src = objectUrl
-
+  const media = file.type.startsWith('video/') ? document.createElement('video') : document.createElement('audio')
+  const metadata: MediaArtifacts = {}
+  media.muted = true
+  if (media instanceof HTMLVideoElement) media.playsInline = true
+  media.preload = poster ? 'auto' : 'metadata'
   try {
-    await waitForVideoEvent(video, 'loadeddata')
-
-    const duration = Number.isFinite(video.duration) ? video.duration : 0
-    const seekTime = duration > 0.2 ? Math.min(0.5, duration * 0.1) : 0
-    if (seekTime > 0) {
-      video.currentTime = seekTime
-      await waitForVideoEvent(video, 'seeked')
+    const loaded = waitForMediaEvent(media, 'loadedmetadata')
+    media.src = objectUrl
+    await loaded
+    const duration = Math.round(media.duration * 1000)
+    if (Number.isFinite(duration) && duration > 0 && duration <= 86400000) metadata.mediaDurationMs = duration
+    if (media instanceof HTMLVideoElement) {
+      Object.assign(metadata, mediaDimensions(media.videoWidth, media.videoHeight))
+      if (poster && metadata.mediaWidth) {
+        if (media.readyState < 2) await waitForMediaEvent(media, 'loadeddata')
+        const seekTime = media.duration > 0.2 ? Math.min(0.5, media.duration * 0.1) : 0
+        if (seekTime > 0) {
+          const seeked = waitForMediaEvent(media, 'seeked')
+          media.currentTime = seekTime
+          await seeked
+        }
+        metadata.thumbnail = await createThumbnailBlob(media, media.videoWidth, media.videoHeight)
+      }
     }
-
-    const sourceWidth = video.videoWidth
-    const sourceHeight = video.videoHeight
-    if (!sourceWidth || !sourceHeight) return null
-
-    const longestEdge = Math.max(sourceWidth, sourceHeight)
-    const scale = longestEdge > thumbnailMaxEdge ? thumbnailMaxEdge / longestEdge : 1
-    const width = Math.max(1, Math.round(sourceWidth * scale))
-    const height = Math.max(1, Math.round(sourceHeight * scale))
-
-    const canvas = document.createElement('canvas')
-    canvas.width = width
-    canvas.height = height
-    const context = canvas.getContext('2d')
-    if (!context) return null
-    context.drawImage(video, 0, 0, width, height)
-
-    return await new Promise<Blob | null>((resolve) => {
-      canvas.toBlob(resolve, 'image/jpeg', thumbnailQuality)
-    })
-  } catch {
-    return null
-  } finally {
-    video.pause()
-    video.removeAttribute('src')
-    video.load()
+  } catch { /* preserve any metadata already available */ }
+  finally {
+    media.pause()
+    media.removeAttribute('src')
+    media.load()
     URL.revokeObjectURL(objectUrl)
   }
+  return metadata
 }
 
-async function createMediaThumbnail(file: File): Promise<Blob | null> {
-  if (file.type.startsWith('image/')) return createImageThumbnail(file)
-  if (file.type.startsWith('video/')) return createVideoThumbnail(file)
-  return null
+async function createMediaArtifacts(file: File, poster: boolean, preview: boolean): Promise<MediaArtifacts> {
+  try {
+    if (file.type.startsWith('image/') && poster && file.size <= 100 * 1024 * 1024) return await createImageArtifacts(file, preview)
+    if (file.type.startsWith('video/') || file.type.startsWith('audio/')) return await createTimedMediaArtifacts(file, poster)
+  } catch { /* optional media optimization */ }
+  return {}
 }
 
 const uploadTimeoutMs = 600000
@@ -331,7 +320,7 @@ async function uploadMultipart(
 }
 
 async function uploadThumbnail(
-  thumbnailPromise: Promise<Blob | null>,
+  thumbnailPromise: Promise<Blob | null | undefined>,
   uploadUrl?: string,
   headers?: Record<string, string>,
   signal?: AbortSignal,
@@ -343,7 +332,7 @@ async function uploadThumbnail(
   try {
     await axios.put(uploadUrl, thumbnail, {
       headers: headers || { 'Content-Type': 'image/jpeg' },
-      timeout: uploadTimeoutMs,
+      timeout: 30000,
       signal,
     })
   } catch {
@@ -356,6 +345,7 @@ export async function uploadFile(
   receiverId: number,
   onProgress?: (p: number) => void,
   signal?: AbortSignal,
+  onMetadata?: (metadata: MediaMetadata) => void,
 ) {
   const contentType = file.type || 'application/octet-stream'
   const presignRes = await api.post<ApiResponse<FilePresignUploadResponse>>('/api/file/presign-upload', {
@@ -377,8 +367,13 @@ export async function uploadFile(
     headers,
     thumbnailUploadUrl,
     thumbnailHeaders,
+    previewUploadUrl,
+    previewHeaders,
   } = plan
-  const thumbnailPromise = thumbnailUploadUrl ? createMediaThumbnail(file) : Promise.resolve(null)
+  const artifactsPromise = createMediaArtifacts(file, Boolean(thumbnailUploadUrl), Boolean(previewUploadUrl)).then(artifacts => {
+    if (!signal?.aborted) onMetadata?.({ mediaWidth: artifacts.mediaWidth, mediaHeight: artifacts.mediaHeight, mediaDurationMs: artifacts.mediaDurationMs })
+    return artifacts
+  })
 
   try {
     let completedParts: FileMultipartCompletedPart[] | undefined
@@ -389,11 +384,16 @@ export async function uploadFile(
       await uploadSingle(uploadUrl, file, headers, contentType, onProgress, signal)
     }
 
-    await uploadThumbnail(thumbnailPromise, thumbnailUploadUrl, thumbnailHeaders, signal)
-
+    const artifacts = await artifactsPromise
+    await Promise.all([
+      uploadThumbnail(Promise.resolve(artifacts.thumbnail), thumbnailUploadUrl, thumbnailHeaders, signal),
+      uploadThumbnail(Promise.resolve(artifacts.preview), previewUploadUrl, previewHeaders, signal),
+    ])
+    const { mediaWidth, mediaHeight, mediaDurationMs } = artifacts
+    const metadata = { ...(mediaWidth && mediaHeight ? { mediaWidth, mediaHeight } : {}), ...(mediaDurationMs ? { mediaDurationMs } : {}) }
     const completePayload = uploadMode === 'multipart'
-      ? { uploadId, parts: completedParts }
-      : undefined
+      ? { uploadId, parts: completedParts, ...metadata }
+      : mediaWidth || mediaHeight || mediaDurationMs ? metadata : undefined
     const response = await api.post<ApiResponse<FileUploadResponse>>(
       `/api/files/${fileId}/complete`,
       completePayload,

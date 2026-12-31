@@ -117,6 +117,25 @@ describe('uploadFile image optimization', () => {
     expect(mocks.put.mock.calls[1][1]).toBeInstanceOf(Blob)
   })
 
+  it('uploads a bounded viewing preview and completes even when the optional preview fails', async () => {
+    vi.stubGlobal('createImageBitmap', vi.fn().mockResolvedValue({ width: 2400, height: 1800, close: vi.fn() }))
+    mocks.apiPost.mockResolvedValueOnce({ data: { code: 200, data: {
+      fileId: 10, uploadMode: 'single', uploadUrl: 'https://r2.example/original',
+      thumbnailUploadUrl: 'https://r2.example/thumbnail', previewUploadUrl: 'https://r2.example/preview',
+    } } }).mockResolvedValueOnce({ data: { code: 200, data: {} } })
+    mocks.put.mockImplementation(async (url) => {
+      if (url.endsWith('/preview')) throw new Error('preview failed')
+      return { status: 200 }
+    })
+    await uploadFile(new File(['x'], 'large.jpg', { type: 'image/jpeg' }), 2)
+    expect(mocks.put.mock.calls.map(call => call[0])).toEqual([
+      'https://r2.example/original', 'https://r2.example/thumbnail', 'https://r2.example/preview'
+    ])
+    expect(mocks.apiPost).toHaveBeenLastCalledWith('/api/files/10/complete', {
+      mediaWidth: 2400, mediaHeight: 1800,
+    }, { signal: undefined })
+  })
+
   it('uploads multipart files in parallel and completes with part ETags', async () => {
     mocks.apiPost
       .mockResolvedValueOnce({

@@ -18,7 +18,7 @@ describe('chat media loading', () => {
   })
 
   it('keeps thumbnail failures from automatically downloading the original image', () => {
-    expect(mediaMessageSource).toContain('aspect-ratio: 4 / 3')
+    expect(mediaMessageSource).toContain('aspect-ratio: var(--media-ratio, 4 / 3)')
     expect(mediaMessageSource).toContain('object-fit: contain')
     expect(mediaMessageSource).toContain(':src="imageSrc"')
     expect(mediaMessageSource).not.toContain('fallbackOriginal')
@@ -28,12 +28,11 @@ describe('chat media loading', () => {
     expect(mediaMessageSource).toContain(':class="{ loaded: imageLoaded }"')
   })
 
-  it('eager-loads the recent desktop image tail and keeps older history lazy', () => {
-    expect(chatPageSource).toContain(':lazy-image="shouldLazyLoadImage(index)"')
-    expect(chatPageSource).toContain('const EAGER_IMAGE_TAIL_COUNT = 8')
-    expect(chatPageSource).toContain('index < chatStore.messages.length - EAGER_IMAGE_TAIL_COUNT')
-    expect(mobileChatSource).toContain(':lazy-image="false"')
-    expect(mediaMessageSource).toContain(':loading="lazyImage ? \'lazy\' : undefined"')
+  it('admits thumbnail loads only near the viewport on both layouts', () => {
+    expect(chatPageSource).not.toContain('EAGER_IMAGE_TAIL_COUNT')
+    expect(mobileChatSource).not.toContain(':lazy-image="false"')
+    expect(mediaMessageSource).toContain('useNearMediaViewport(cardEl)')
+    expect(mediaMessageSource).toContain('near && imageSrc && !imageFailed')
   })
 
   it('restores already-complete cached images when a media card mounts again', () => {
@@ -41,16 +40,16 @@ describe('chat media loading', () => {
     expect(mediaMessageSource).toContain('image.complete')
     expect(mediaMessageSource).toContain('image.naturalWidth > 0')
     expect(mediaMessageSource).toContain('onMounted(syncImageState)')
-    expect(mediaMessageSource).toContain('watch(imageSrc, async () =>')
+    expect(mediaMessageSource).toContain('watch([imageSrc, near], async () =>')
     expect(mediaMessageSource).toContain('await nextTick()')
   })
 
   it('keeps video card height stable while posters load', () => {
-    expect(videoMessageSource).toContain('aspect-ratio: 16 / 9')
-    expect(videoMessageSource).toContain('object-fit: cover')
+    expect(videoMessageSource).toContain('aspect-ratio: var(--media-ratio, 16 / 9)')
+    expect(videoMessageSource).toContain('object-fit: contain')
     expect(videoMessageSource).not.toContain('video-meta')
     expect(mediaMessageSource).toContain('class="video-pending"')
-    expect(mediaMessageSource).toContain('aspect-ratio: 16 / 9')
+    expect(mediaMessageSource).toContain('aspect-ratio: var(--media-ratio, 16 / 9)')
   })
 
   it('keeps transfer state inside the reserved media card', () => {

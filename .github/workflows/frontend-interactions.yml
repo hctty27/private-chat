@@ -35,14 +35,45 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Install pinned Chromium test runtime
+      - name: Install pinned Chromium and WebKit test runtime
         run: |
           python -m pip install playwright==1.62.0
-          python -m playwright install --with-deps chromium
+          python -m playwright install --with-deps chromium webkit
       - name: Test actual desktop and mobile message gestures
         env:
           PRIVATE_CHAT_PREVIEW_OUT: ${{ runner.temp }}/private-chat-context-preview
         run: python -u scripts/test-message-context-browser.py
+      - name: Test actual desktop and mobile media and scrolling
+        env:
+          PRIVATE_CHAT_MEDIA_OUT: ${{ runner.temp }}/private-chat-media-preview
+        run: python -u scripts/test-media-scroll-browser.py
+      - name: Test actual image gestures and video playback
+        env:
+          PRIVATE_CHAT_VIEWER_OUT: ${{ runner.temp }}/private-chat-viewer-preview
+        run: |
+          command -v ffmpeg >/dev/null || sudo apt-get install -y ffmpeg
+          npm exec vite -- --host 127.0.0.1 --port 4176 --strictPort > /tmp/private-chat-media-vite.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:4176/scripts/media-viewer-fixture.html >/dev/null; then break; fi
+            sleep 1
+          done
+          python -u scripts/test-media-viewer-browser.py
+          # Use the runner's full Chrome when available for proprietary H.264.
+          if command -v google-chrome >/dev/null; then
+            PRIVATE_CHAT_CHROMIUM_BIN="$(command -v google-chrome)" python -u scripts/test-media-resume-browser.py
+          else
+            python -u scripts/test-media-resume-browser.py
+          fi
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: synthetic-media-preview
+          path: |
+            ${{ runner.temp }}/private-chat-media-preview/*.png
+            ${{ runner.temp }}/private-chat-viewer-preview/*.png
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: success()
         with:

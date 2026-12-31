@@ -311,7 +311,7 @@ describe('chat store conversation loading state', () => {
 
     await chatStore.sendFile(file)
 
-    expect(uploadFile).toHaveBeenCalledWith(file, alice.userId, expect.any(Function), expect.any(AbortSignal))
+    expect(uploadFile).toHaveBeenCalledWith(file, alice.userId, expect.any(Function), expect.any(AbortSignal), expect.any(Function))
     expect(chatStore.messages).toHaveLength(0)
   })
   it('keeps chat interactive while a file upload is still running', async () => {

@@ -42,13 +42,10 @@ describe('MobileChat iOS viewport layout', () => {
     expect(mobileChatSource).not.toContain('requestAnimationFrame(() => scroll.scrollToBottom')
   })
 
-  it('restores the latest edge once after the keyboard viewport settles when focus began at the bottom', () => {
-    expect(mobileChatSource).toContain('let focusStartedAtEnd = false')
-    expect(mobileChatSource).toContain('function schedulePinnedEndSync()')
-    expect(mobileChatSource).toContain('const expectedHeight = viewportHeight.value')
-    expect(mobileChatSource).toContain('focusStartedAtEnd = scroll.isNearBottom(120)')
-    expect(mobileChatSource).toContain('if (heightChanged && inputFocused.value && focusStartedAtEnd) schedulePinnedEndSync()')
-    expect(mobileChatSource).toContain('cancelAnimationFrame(pinnedEndFrame)')
+  it('delegates keyboard and composer layout corrections to the virtual list', () => {
+    expect(mobileChatSource).not.toContain('schedulePinnedEndSync')
+    expect(mobileChatSource).not.toContain('focusStartedAtEnd')
+    expect(mobileChatSource).toContain('ref="virtualListRef"')
   })
 
   it('keeps message geometry unchanged when opening the floating emoji panel', () => {
@@ -91,7 +88,7 @@ describe('MobileChat message actions', () => {
     expect(mobileChatSource).not.toContain('doubleTap')
   })
   it('keeps media and file single-tap actions immediate', () => {
-    expect(mobileChatSource).toContain('void openPreview(url, type, posterUrl)')
+    expect(mobileChatSource).toContain('void openPreview(message)')
     expect(mobileChatSource).not.toContain('}, 340)')
     expect(mobileChatSource).not.toContain('voice-tap-delay-ms')
     expect(mobileChatSource).not.toContain('guardNativeMessageClick')

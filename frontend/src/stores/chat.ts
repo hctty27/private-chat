@@ -643,7 +643,14 @@ export const useChatStore = defineStore('chat', () => {
             if (!isUploadSessionCurrent({ generation, userId, local })) return
             local.uploadProgress = progress
             onProgress?.(progress)
-          }, signal)
+          }, signal, (metadata) => {
+            if (signal.aborted || !isUploadSessionCurrent({ generation, userId, local })) return
+            if (metadata.mediaWidth && metadata.mediaHeight) {
+              local.mediaWidth = metadata.mediaWidth
+              local.mediaHeight = metadata.mediaHeight
+            }
+            if (metadata.mediaDurationMs) local.mediaDurationMs = metadata.mediaDurationMs
+          })
           if (!isUploadSessionCurrent({ generation, userId, local })) return
           if (signal.aborted) {
             local.localStatus = 'cancelled'
@@ -661,6 +668,11 @@ export const useChatStore = defineStore('chat', () => {
           local.fileUrl = url
           local.fileName = fileName
           local.fileSize = fileSize
+          local.mediaWidth = res.data.data.mediaWidth
+          local.mediaHeight = res.data.data.mediaHeight
+          local.mediaDurationMs = res.data.data.mediaDurationMs
+          local.thumbnailAvailable = res.data.data.thumbnailAvailable
+          local.previewAvailable = res.data.data.previewAvailable
           local.uploadProgress = 100
           local.localStatus = wsConnected.value ? 'sending' : 'queued'
 
@@ -682,7 +694,7 @@ export const useChatStore = defineStore('chat', () => {
             local.localError = '上传已取消'
             return
           }
-          console.error('File upload failed', error)
+          console.error('File upload failed')
           local.localStatus = 'failed'
           local.localError = '上传失败，点击重试'
         }

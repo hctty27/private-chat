@@ -215,7 +215,7 @@ func (a *App) getMessages(ctx context.Context, userID, targetID int64, cursorStr
 	// A history page must be contiguous. Mixing the oldest unread messages into
 	// the latest page moves the next cursor past the unseen middle of the history.
 	var messages []model.Message
-	if err := query.Preload("ReplyTo").
+	if err := query.Preload("ReplyTo").Preload("File").
 		Order("created_at desc, id desc").
 		Limit(size + 1).
 		Find(&messages).Error; err != nil {
