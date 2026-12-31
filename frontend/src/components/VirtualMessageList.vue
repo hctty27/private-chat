@@ -1,23 +1,25 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Message } from '../types'
-import { mediaFrame, type MediaMetadata } from '../utils/mediaFrame'
+import { estimateMessageRow } from '../utils/messageRowEstimate'
 
-const props = defineProps<{ items: Message[] }>()
+const props = defineProps<{ items: Message[]; mobile?: boolean }>()
 const emit = defineEmits<{ (event: 'range-change'): void }>()
 defineSlots<{
   default(props: { item: Message; index: number }): any
 }>()
 
-const ESTIMATED_ROW_HEIGHT = 104
 const OVERSCAN_ROWS = 5
 const OVERSCAN_PX = 480
+const ACTIVE_WINDOW_LIMIT = 40
+const SCROLL_IDLE_MS = 220
 
 const rootEl = ref<HTMLElement | null>(null)
 const scrollTop = ref(0)
 const viewportHeight = ref(640)
 const viewportWidth = ref(440)
 const layoutVersion = ref(0)
+const userScrolling = ref(false)
 
 let scrollContainer: HTMLElement | null = null
 let containerObserver: ResizeObserver | null = null
@@ -33,11 +35,7 @@ const layout = computed(() => {
   let top = 0
   return props.items.map((item, index) => {
     const key = keys.value[index] || `message:${item.id}`
-    const previousItem = props.items[index - 1]
-    const timeGap = !previousItem || Math.abs(new Date(item.createdAt).getTime() - new Date(previousItem.createdAt).getTime()) > 300000 ? 32 : 0
-    const estimate = item.msgType === 2 || item.msgType === 5
-      ? mediaFrame(item as Message & MediaMetadata, item.msgType === 5, viewportWidth.value).height + 28 + timeGap
-      : ESTIMATED_ROW_HEIGHT
+    const estimate = estimateMessageRow(item, props.items[index - 1], viewportWidth.value, !!props.mobile)
     const height = measuredHeights.get(key) || estimate
     const row = { item, index, key, top, height }
     top += height
@@ -71,8 +69,21 @@ const visibleRange = computed<{ start: number; end: number }>((previous) => {
   if (rows.length === 0) return { start: 0, end: 0 }
   // Pixel overscan avoids mounting eight huge portraits on either side, while
   // keeping five extra rows for short, fast-scrolling conversations.
-  const start = Math.max(0, Math.min(findRowIndex(scrollTop.value) - OVERSCAN_ROWS, findRowIndex(Math.max(0, scrollTop.value - OVERSCAN_PX))))
-  const end = Math.min(rows.length, Math.max(findRowIndex(scrollTop.value + viewportHeight.value) + OVERSCAN_ROWS, findRowIndex(scrollTop.value + viewportHeight.value + OVERSCAN_PX)) + 1)
+  let start = Math.max(0, Math.min(findRowIndex(scrollTop.value) - OVERSCAN_ROWS, findRowIndex(Math.max(0, scrollTop.value - OVERSCAN_PX))))
+  let end = Math.min(rows.length, Math.max(findRowIndex(scrollTop.value + viewportHeight.value) + OVERSCAN_ROWS, findRowIndex(scrollTop.value + viewportHeight.value + OVERSCAN_PX)) + 1)
+  if (userScrolling.value && previous && previous.end > previous.start) {
+    // During touch/momentum keep already-mounted rows rather than repeatedly
+    // trading real rows for estimated spacers at the viewport edge. Grow only
+    // as needed, and retain a hard bound for unusually long flicks.
+    const requiredStart = start, requiredEnd = end
+    start = Math.min(start, previous.start)
+    end = Math.min(rows.length, Math.max(end, previous.end))
+    const limit = Math.max(ACTIVE_WINDOW_LIMIT, requiredEnd - requiredStart)
+    if (end - start > limit) {
+      if (requiredStart < previous.start) end = Math.max(requiredEnd, start + limit)
+      else start = Math.min(requiredStart, end - limit)
+    }
+  }
   return previous?.start === start && previous.end === end ? previous : { start, end }
 })
 
@@ -103,6 +114,80 @@ const pendingMeasurements = new Map<string, { element: HTMLElement; height: numb
 let revision = 0
 let disposed = false
 let programmaticTop: number | null = null
+let touchOrigin: number | null = null
+let touching = false
+let idleTimer: ReturnType<typeof setTimeout> | null = null
+const idleWaiters = new Set<() => void>()
+
+function releaseIdleWaiters() {
+  for (const resolve of idleWaiters) resolve()
+  idleWaiters.clear()
+}
+
+function releaseIdleWaitersIfReady() {
+  if (!touching && !userScrolling.value && !restoreQueued) releaseIdleWaiters()
+}
+
+function stopUserMotion() {
+  if (idleTimer !== null) clearTimeout(idleTimer)
+  idleTimer = null
+  touching = false
+  touchOrigin = null
+  userScrolling.value = false
+  releaseIdleWaiters()
+}
+
+function scheduleScrollIdle() {
+  if (idleTimer !== null) clearTimeout(idleTimer)
+  idleTimer = null
+  if (touching || !userScrolling.value || disposed) return
+  idleTimer = setTimeout(() => {
+    idleTimer = null
+    if (touching || disposed) return
+    // Only after native momentum is quiet: trim the retained virtual window,
+    // preserving the *current* visible anchor, not a prior scroll frame.
+    const current = readAnchor()
+    userScrolling.value = false
+    snapshot = current
+    scheduleRestore(current)
+    void nextTick(() => releaseIdleWaitersIfReady())
+  }, SCROLL_IDLE_MS)
+}
+
+function beginUserMotion() {
+  if (!userScrolling.value) {
+    invalidateRestore()
+    userScrolling.value = true
+  }
+  scheduleScrollIdle()
+}
+
+function onTouchStart(event: TouchEvent) {
+  touching = event.touches.length === 1
+  if (touching && restoreQueued) invalidateRestore()
+  touchOrigin = touching ? event.touches[0].clientY : null
+  if (idleTimer !== null) clearTimeout(idleTimer)
+  idleTimer = null
+}
+
+function onTouchMove(event: TouchEvent) {
+  if (touching && touchOrigin !== null && event.touches.length === 1 &&
+      Math.abs(event.touches[0].clientY - touchOrigin) > 3) beginUserMotion()
+}
+
+function onTouchEnd() {
+  touching = false
+  touchOrigin = null
+  scheduleScrollIdle()
+  releaseIdleWaitersIfReady()
+}
+
+function onWheel() { beginUserMotion() }
+
+function waitForScrollIdle() {
+  if ((!userScrolling.value && !touching && !restoreQueued) || disposed) return Promise.resolve()
+  return new Promise<void>(resolve => idleWaiters.add(resolve))
+}
 const indexByKey = computed(() => new Map(keys.value.map((key, index) => [key, index])))
 
 function readAnchor(): Anchor | null {
@@ -132,7 +217,7 @@ function syncViewport(capture = true) {
 // This is the only layout-adjustment writer. Prepend, append, measured row
 // changes and visual viewport changes coalesce; explicit user navigation wins.
 function scheduleRestore(anchor: Anchor | null) {
-  if (!anchor || disposed) return
+  if (!anchor || disposed || userScrolling.value || touching) return
   if (!pending) pending = anchor
   if (restoreQueued) return
   restoreQueued = true
@@ -141,18 +226,20 @@ function scheduleRestore(anchor: Anchor | null) {
     const restore = pending
     pending = null
     const el = scrollContainer
-    if (!restore || !el || disposed || revision !== expectedRevision) {
+    if (!restore || !el || disposed || userScrolling.value || touching || revision !== expectedRevision) {
       restoreQueued = false
+      releaseIdleWaitersIfReady()
       return
     }
     // A newer scroll input wins if it occurred after the layout capture.
     if (Math.abs(el.scrollTop - restore.scrollTop) > 1 && el.scrollTop < el.scrollHeight - el.clientHeight - 1) {
       restoreQueued = false
       syncViewport()
+      releaseIdleWaitersIfReady()
       return
     }
     function apply() {
-      if (!el || disposed || revision !== expectedRevision) return
+      if (!el || disposed || userScrolling.value || touching || revision !== expectedRevision) return
       if (restore!.nearBottom) {
         const target = Math.max(0, el.scrollHeight - el.clientHeight)
         if (Math.abs(el.scrollTop - target) > .5) el.scrollTop = target
@@ -176,7 +263,7 @@ function scheduleRestore(anchor: Anchor | null) {
     // The first write may move the virtualization window. Wait for the actual
     // anchor row to mount, then correct its measured content offset exactly.
     await nextTick()
-    if (!disposed && revision === expectedRevision) apply()
+    if (!disposed && !userScrolling.value && !touching && revision === expectedRevision) apply()
     restoreQueued = false
     if (revision === expectedRevision) {
       // Preserve the desired anchor until genuine scroll input supersedes it;
@@ -188,6 +275,7 @@ function scheduleRestore(anchor: Anchor | null) {
       pending = null
       scheduleRestore(snapshot || next)
     }
+    releaseIdleWaitersIfReady()
   })
 }
 
@@ -230,7 +318,7 @@ function scheduleResizeFrame() {
   resizeFrame = requestAnimationFrame(() => {
     resizeFrame = 0
     if (!scrollContainer || disposed) return
-    const anchor = snapshot || readAnchor()
+    const anchor = userScrolling.value || touching ? null : snapshot || readAnchor()
     let changed = false
     if (viewportResizePending) {
       viewportResizePending = false
@@ -247,20 +335,29 @@ function scheduleResizeFrame() {
     for (const [key, measurement] of pendingMeasurements) {
       if (rowElements.get(key) !== measurement.element) continue
       const old = measuredHeights.get(key)
+      const index = indexByKey.value.get(key)
+      const estimate = index === undefined ? undefined : layout.value[index]?.height
       if (old === undefined || Math.abs(old - measurement.height) > 1) {
         measuredHeights.set(key, measurement.height)
-        changed = true
+        if (old !== undefined || estimate === undefined || Math.abs(estimate - measurement.height) > .5) changed = true
       }
     }
     pendingMeasurements.clear()
     if (changed) {
-      scheduleRestore(anchor)
+      // A row's actual height already participates in native flow while the
+      // finger is moving. Never write scrollTop from a stale anchor during
+      // this period; measured sizes update the spacer accounting only.
+      if (!userScrolling.value && !touching) scheduleRestore(anchor)
       layoutVersion.value += 1
     }
   })
 }
 
 function handleScroll() {
+  if ((touching || userScrolling.value) && scrollContainer) {
+    beginUserMotion()
+    scheduleScrollIdle()
+  }
   if (scrollFrame) return
   scrollFrame = requestAnimationFrame(() => {
     scrollFrame = 0
@@ -280,6 +377,7 @@ function resizeViewport() {
 }
 
 function scrollToBottom(smooth = false) {
+  stopUserMotion()
   invalidateRestore()
   const el = scrollContainer
   if (!el) return
@@ -302,6 +400,7 @@ function scrollToBottom(smooth = false) {
 }
 
 function scrollToIndex(index: number, align: 'start' | 'center' | 'end' = 'start', offset = 0) {
+  stopUserMotion()
   invalidateRestore()
   if (!scrollContainer) return
   const row = layout.value[index]
@@ -343,7 +442,7 @@ watch(keys, (newKeys, oldKeys) => {
   const activeKeys = new Set(newKeys)
   const matches = oldKeys?.some(key => activeKeys.has(key))
   if (matches) scheduleRestore(current)
-  else invalidateRestore()
+  else { stopUserMotion(); invalidateRestore() }
   for (const [key, element] of rowElements) {
     if (activeKeys.has(key)) continue
     rowObserver?.unobserve(element)
@@ -363,6 +462,11 @@ onMounted(() => {
   scrollContainer = rootEl.value?.parentElement || null
   if (!scrollContainer) return
   scrollContainer.addEventListener('scroll', handleScroll, { passive: true })
+  scrollContainer.addEventListener('touchstart', onTouchStart, { passive: true })
+  scrollContainer.addEventListener('touchmove', onTouchMove, { passive: true })
+  scrollContainer.addEventListener('touchend', onTouchEnd, { passive: true })
+  scrollContainer.addEventListener('touchcancel', onTouchEnd, { passive: true })
+  scrollContainer.addEventListener('wheel', onWheel, { passive: true })
   syncViewport()
   if (typeof ResizeObserver !== 'undefined') {
     rowObserver = new ResizeObserver(handleRowResize)
@@ -375,11 +479,17 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   disposed = true
+  stopUserMotion()
   if (scrollFrame) cancelAnimationFrame(scrollFrame)
   if (resizeFrame) cancelAnimationFrame(resizeFrame)
   pendingMeasurements.clear()
   invalidateRestore()
   scrollContainer?.removeEventListener('scroll', handleScroll)
+  scrollContainer?.removeEventListener('touchstart', onTouchStart)
+  scrollContainer?.removeEventListener('touchmove', onTouchMove)
+  scrollContainer?.removeEventListener('touchend', onTouchEnd)
+  scrollContainer?.removeEventListener('touchcancel', onTouchEnd)
+  scrollContainer?.removeEventListener('wheel', onWheel)
   window.removeEventListener('resize', resizeViewport)
   containerObserver?.disconnect()
   rowObserver?.disconnect()
@@ -387,7 +497,7 @@ onBeforeUnmount(() => {
   contentElements.clear()
 })
 
-defineExpose({ scrollToIndex, refresh, scrollToBottom, restoreAnchor, preservesLayout: true })
+defineExpose({ scrollToIndex, refresh, scrollToBottom, restoreAnchor, waitForScrollIdle, preservesLayout: true })
 </script>
 
 <template>

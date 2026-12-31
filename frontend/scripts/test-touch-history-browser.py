@@ -98,20 +98,20 @@ def exercise(browser,engine,dist,label):
         if cdp:
             cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':x,'y':y0,'id':1}]})
         else:
-            page.locator('.msg-scroll').evaluate("""(e,[x,y])=>e.dispatchEvent(new TouchEvent('touchstart',{touches:[new Touch({identifier:1,target:e,clientX:x,clientY:y})],bubbles:true,cancelable:true}))""",[x,y0])
+            page.locator('.msg-scroll').evaluate("""(e,[x,y])=>{const ev=new Event('touchstart',{bubbles:true,cancelable:true});Object.defineProperty(ev,'touches',{value:[{identifier:1,target:e,clientX:x,clientY:y}]});e.dispatchEvent(ev)}""",[x,y0])
             page.mouse.move(x,y0)
         for step in range(1,13):
             dy=step*27
             if cdp:
                 cdp.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':x,'y':y0+dy,'id':1}]})
             else:
-                page.locator('.msg-scroll').evaluate("""(e,[x,y])=>e.dispatchEvent(new TouchEvent('touchmove',{touches:[new Touch({identifier:1,target:e,clientX:x,clientY:y})],bubbles:true,cancelable:true}))""",[x,y0+dy])
+                page.locator('.msg-scroll').evaluate("""(e,[x,y])=>{const ev=new Event('touchmove',{bubbles:true,cancelable:true});Object.defineProperty(ev,'touches',{value:[{identifier:1,target:e,clientX:x,clientY:y}]});e.dispatchEvent(ev)}""",[x,y0+dy])
                 page.mouse.wheel(0,-27)
             if held and step%3==0:
                 route,number=held.pop(-1);route.fulfill(content_type='image/png',body=f.THUMBS[number%4],headers={'Cache-Control':'no-store'})
             page.wait_for_timeout(22)
         if cdp:cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
-        else:page.locator('.msg-scroll').evaluate("e=>e.dispatchEvent(new TouchEvent('touchend',{touches:[],bubbles:true}))")
+        else:page.locator('.msg-scroll').evaluate("e=>{const ev=new Event('touchend',{bubbles:true});Object.defineProperty(ev,'touches',{value:[]});e.dispatchEvent(ev)}")
         # Continue measuring native inertial settling, not just the contact.
         page.wait_for_timeout(170)
         page.evaluate('window.endJitter()')
@@ -126,6 +126,9 @@ def exercise(browser,engine,dist,label):
     page.screenshot(path=str(OUT/f'{label}-{engine}.png'),animations='disabled')
     assert not state['errors'],state['errors']
     assert stats['measuredSteps']>30,stats
+    if label=='candidate':
+        assert stats['programmaticActiveWrites']==0,stats
+        assert stats['maxReverse']<=8,stats
     context.close()
     return stats
 

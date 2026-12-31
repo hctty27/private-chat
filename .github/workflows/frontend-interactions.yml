@@ -51,7 +51,13 @@ jobs:
         env:
           JITTER_OUT: ${{ runner.temp }}/private-chat-touch-traces
           JITTER_LABEL: candidate
-        run: python -u scripts/test-touch-history-browser.py
+        run: |
+          git fetch --depth=1 origin 6e3dddb1b1aa92797442a225c02d3224d39416e5
+          git worktree add --detach "${{ runner.temp }}/private-chat-touch-baseline" FETCH_HEAD
+          ln -s "$GITHUB_WORKSPACE/frontend/node_modules" "${{ runner.temp }}/private-chat-touch-baseline/frontend/node_modules"
+          (cd "${{ runner.temp }}/private-chat-touch-baseline/frontend" && npm run build:prod)
+          JITTER_LABEL=baseline JITTER_DIST="${{ runner.temp }}/private-chat-touch-baseline/frontend/dist" python -u scripts/test-touch-history-browser.py
+          python -u scripts/test-touch-history-browser.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
