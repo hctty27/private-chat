@@ -20,7 +20,7 @@ describe('initial virtual row geometry',()=>{
     const reply={messageId:2,senderId:2,msgType:1 as const,content:'hello',fileName:null}
     for (const msgType of [1,2,5] as const) {
       const row=message({msgType,mediaWidth:600,mediaHeight:1000})
-      expect(estimateMessageRow({...row,reply},prev,390,true)-estimateMessageRow(row,prev,390,true)).toBeCloseTo(34)
+      expect(estimateMessageRow({...row,replyTo:reply},prev,390,true)-estimateMessageRow(row,prev,390,true)).toBeCloseTo(34)
     }
   })
 
