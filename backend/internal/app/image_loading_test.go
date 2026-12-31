@@ -68,7 +68,7 @@ func (s *thumbnailFileStorage) PresignGet(ctx context.Context, objectKey, conten
 	return s.fakeFileStorage.PresignGet(ctx, objectKey, contentType, disposition, expiry)
 }
 
-func TestImageUploadPresignsOriginalAndThumbnail(t *testing.T) {
+func TestImageUploadPresignsOriginalAndDerivatives(t *testing.T) {
 	storage := &countingFileStorage{fakeFileStorage: &fakeFileStorage{}}
 	manager := newFileManager(newFakeFileRepository(), storage)
 
@@ -81,8 +81,11 @@ func TestImageUploadPresignsOriginalAndThumbnail(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create pending image: %v", err)
 	}
-	if len(storage.putKeys) != 2 {
-		t.Fatalf("expected original and thumbnail presigns, got %d calls", len(storage.putKeys))
+	if len(storage.putKeys) != 3 {
+		t.Fatalf("expected original, thumbnail, preview presigns, got %d calls", len(storage.putKeys))
+	}
+	if storage.putKeys[2] != storage.putKeys[0]+".preview.jpg" || storage.putTypes[2] != "image/jpeg" {
+		t.Fatal("invalid preview presign")
 	}
 	if storage.putTypes[1] != "image/jpeg" {
 		t.Fatalf("expected jpeg thumbnail upload, got %q", storage.putTypes[1])

@@ -33,18 +33,18 @@ describe('chat interaction performance guards', () => {
     }
   })
 
-  it('opens explicit conversation selections at the latest message', () => {
+  it('restores retained anchors or opens new conversations at the latest message', () => {
     expect(chatPageSource).toContain('let selectionSeq = 0')
     expect(chatPageSource).toContain('const seq = ++selectionSeq')
     expect(chatPageSource).toContain('if (seq !== selectionSeq || chatStore.currentContact?.userId !== id) return')
-    expect(chatPageSource).toContain('scroll.onContactChange({ scrollToBottom: true })')
-    expect(chatPageSource).not.toContain('scrollMemory')
-    expect(chatPageSource).not.toContain('restoreVisibleAnchor')
+    expect(chatPageSource).toContain('scroll.onContactChange({ scrollToBottom: false })')
+    expect(chatPageSource).toContain('scrollMemory')
+    expect(chatPageSource).toContain('restoreVisibleAnchor')
 
     expect(mobileChatSource).toContain('async function enterContactAtLatest()')
-    expect(mobileChatSource).toContain('scroll.onContactChange({ scrollToBottom: true })')
+    expect(mobileChatSource).toContain('scroll.onContactChange({ scrollToBottom: false })')
     expect(mobileChatSource).toContain('await enterContactAtLatest()')
-    expect(mobileChatSource).not.toContain('scrollMemory')
+    expect(mobileChatSource).toContain('scrollMemory')
     expect(mobileChatSource).not.toContain('restoreContactScroll')
   })
 

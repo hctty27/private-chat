@@ -107,8 +107,8 @@
                 <MediaMessageCard
                   v-else-if="isRichMediaMessage(message)"
                   :message="message"
-                  :lazy-image="false"
-                  @open="openMediaFromBubble"
+
+                  @open="openMediaFromBubble(message, $event)"
                   @retry="retryMessageByClientId(message.clientMsgId)"
                   @cancel="cancelUploadByClientId(message.clientMsgId)"
                 />
@@ -160,6 +160,9 @@
         :url="previewUrl"
         :type="previewType"
         :poster-url="previewPosterUrl"
+      :items="gallery.items.value"
+      :active-id="gallery.activeId.value ?? undefined"
+      @select="gallery.select"
         @close="closeOverlay('media')"
       />
 
@@ -277,6 +280,8 @@ import { updateMobileKeyboardState, type MobileKeyboardState } from '../utils/mo
 import ContactList from '../components/ContactList.vue'
 import MediaPreview from '../components/MediaPreview.vue'
 import MediaMessageCard from '../components/MediaMessageCard.vue'
+import { useChatMediaGallery } from '../composables/useChatMediaGallery'
+import { useConversationScrollMemory } from '../composables/useConversationScrollMemory'
 import VoiceRecorderButton from '../components/VoiceRecorderButton.vue'
 import ConnectionNotice from '../components/ConnectionNotice.vue'
 import ConversationMessageState from '../components/ConversationMessageState.vue'
@@ -314,10 +319,9 @@ const keyboardOpen = ref(false)
 const viewportHeight = ref(0)
 const viewportTop = ref(0)
 const composerHeight = ref(70)
-const previewVisible = ref(false)
-const previewUrl = ref('')
-const previewType = ref<'image' | 'video'>('image')
-const previewPosterUrl = ref('')
+const gallery = useChatMediaGallery(() => chatStore.messages, () => chatStore.currentContact?.userId, uid)
+const { previewVisible, previewUrl, previewType, previewPosterUrl } = gallery
+const scrollMemory = useConversationScrollMemory()
 
 const messageContext = useMessageContextMenu()
 const closeMessageMenu = messageContext.close
@@ -355,7 +359,6 @@ const {
   hasInlineMediaStatus,
   pendingMediaText,
   bubbleType,
-  videoPosterUrl,
 } = useChatMessageUi(uid)
 
 const isIOS = isIOSDevice()
@@ -374,8 +377,6 @@ let vvHandler: (() => void) | null = null
 let keyboardState: MobileKeyboardState | undefined
 let composerResizeObserver: ResizeObserver | null = null
 let unsubscribeHistory: (() => void) | null = null
-let pinnedEndFrame: number | null = null
-let focusStartedAtEnd = false
 let historySyncSeq = 0
 let historyBackPending = false
 const mobileViewportClass = 'mobile-chat-viewport'
@@ -424,6 +425,7 @@ onUnmounted(() => {
   unlockMobileViewport()
   historySyncSeq += 1
   unsubscribeHistory?.()
+  scrollMemory.clearAll()
   drafts.clearAll()
   composerResizeObserver?.disconnect()
   composerResizeObserver = null
@@ -433,33 +435,9 @@ onUnmounted(() => {
     window.visualViewport?.removeEventListener('scroll', vvHandler)
     vvHandler = null
   }
-  cancelPinnedEndSync()
   stopCallBeforeLogout()
   chatStore.clearState()
 })
-
-function cancelPinnedEndSync() {
-  if (pinnedEndFrame === null) return
-  cancelAnimationFrame(pinnedEndFrame)
-  pinnedEndFrame = null
-}
-
-function schedulePinnedEndSync() {
-  cancelPinnedEndSync()
-  const expectedHeight = viewportHeight.value
-
-  pinnedEndFrame = requestAnimationFrame(() => {
-    pinnedEndFrame = requestAnimationFrame(() => {
-      pinnedEndFrame = null
-      if (!inputFocused.value || !focusStartedAtEnd) return
-      if (Math.abs(viewportHeight.value - expectedHeight) > 0.5) {
-        schedulePinnedEndSync()
-        return
-      }
-      scroll.scrollToBottom(false)
-    })
-  })
-}
 
 function updateViewport() {
   const vv = window.visualViewport
@@ -472,10 +450,8 @@ function updateViewport() {
     inputFocused: inputFocused.value,
   })
   keyboardOpen.value = keyboardState.keyboardOpen
-  const heightChanged = Math.abs(nextHeight - viewportHeight.value) > 0.5
   viewportHeight.value = nextHeight
   viewportTop.value = vv ? Math.max(0, vv.pageTop) : 0
-  if (heightChanged && inputFocused.value && focusStartedAtEnd) schedulePinnedEndSync()
 }
 
 function installViewportHandler() {
@@ -495,7 +471,10 @@ function requestBack() {
 
 async function enterContactAtLatest() {
   await nextTick()
-  scroll.onContactChange({ scrollToBottom: true })
+  scroll.onContactChange({ scrollToBottom: false })
+  const id = chatStore.currentContact?.userId
+  const anchor = id ? scrollMemory.get(id) : null
+  if (!anchor || !await scroll.restoreVisibleAnchor(anchor)) scroll.scrollToBottom(false)
   grow()
 }
 
@@ -512,6 +491,7 @@ async function ensureChat(contactId: number, seq: number) {
   const previousId = chatStore.currentContact?.userId
   const contactChanged = previousId !== contactId
   if (contactChanged) {
+    if (previousId) scrollMemory.remember(previousId, scroll.isNearBottom(80) ? null : scroll.captureVisibleAnchor())
     await chatStore.selectContact(contactId)
     if (seq !== historySyncSeq) return false
   }
@@ -529,6 +509,8 @@ async function applyHistoryState(state: MobileChatUiState) {
   closeMessageMenu()
 
   if (state.kind === 'list') {
+    const previous = chatStore.currentContact?.userId
+    if (previous) scrollMemory.remember(previous, scroll.isNearBottom(80) ? null : scroll.captureVisibleAnchor())
     emojiOpen.value = false
     previewVisible.value = false
     attachmentComposer.cancel()
@@ -575,6 +557,7 @@ watch(() => chatStore.currentContact?.userId, () => {
   clearReply()
   nextTick(grow)
 })
+watch(() => chatStore.messages, () => { scroll.onMessagesChange() })
 watch(() => chatStore.messages.length, () => { scroll.onMessagesChange() })
 watch(() => chatStore.messages, closeMessageMenu)
 
@@ -642,7 +625,6 @@ function preserveInputFocus(event: MouseEvent) {
 }
 
 function onFocus() {
-  focusStartedAtEnd = scroll.isNearBottom(120)
   inputFocused.value = true
   if (emojiOpen.value) closeOverlay('emoji')
   updateViewport()
@@ -650,8 +632,6 @@ function onFocus() {
 
 function onBlur() {
   inputFocused.value = false
-  focusStartedAtEnd = false
-  cancelPinnedEndSync()
   updateViewport()
 }
 
@@ -659,8 +639,6 @@ function collapseInput() {
   if (emojiOpen.value) closeOverlay('emoji')
   inputEl.value?.blur()
   inputFocused.value = false
-  focusStartedAtEnd = false
-  cancelPinnedEndSync()
 }
 
 function retryMessageByClientId(clientMsgId?: string) {
@@ -674,26 +652,18 @@ function cancelUploadByClientId(clientMsgId?: string) {
   chatStore.cancelUpload(clientMsgId)
 }
 
-function openMediaFromBubble(
-  event: MouseEvent,
-  type: 'image' | 'video',
-  url: string,
-  posterUrl = '',
-) {
+function openMediaFromBubble(message: Message, event: MouseEvent) {
   event.preventDefault()
   event.stopPropagation()
-  void openPreview(url, type, posterUrl)
+  void openPreview(message)
 }
 
-async function openPreview(url: string, type: 'image' | 'video', posterUrl = '') {
+async function openPreview(message: Message) {
   const contactId = chatStore.currentContact?.userId
   if (!contactId) return
   emojiOpen.value = false
-  previewUrl.value = url
-  previewType.value = type
-  previewPosterUrl.value = type === 'video' ? posterUrl : ''
-  previewVisible.value = true
-  await mobileHistory.pushOverlay(contactId, 'media')
+  const wasOpen = previewVisible.value
+  if (gallery.open(message) && !wasOpen) await mobileHistory.pushOverlay(contactId, 'media')
 }
 
 function replySenderName(senderId: number) {
@@ -739,11 +709,7 @@ async function handleMessageAction(action: MessageAction) {
     return
   }
   if (action === 'view' && message.fileUrl) {
-    await openPreview(
-      message.fileUrl,
-      message.msgType === 2 ? 'image' : 'video',
-      message.msgType === 5 ? videoPosterUrl(message) : '',
-    )
+    await openPreview(message)
     return
   }
   if (action === 'open' && message.fileUrl) {
@@ -785,6 +751,7 @@ function stopCallBeforeLogout() {
 function logout() {
   historySyncSeq += 1
   stopCallBeforeLogout()
+  scrollMemory.clearAll()
   drafts.clearAll()
   attachmentComposer.cancel()
   closeMessageMenu()

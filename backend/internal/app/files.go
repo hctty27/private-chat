@@ -49,7 +49,7 @@ func fileUploadExpiry(fileSize int64) time.Duration {
 type fileRepository interface {
 	Create(context.Context, *model.File) error
 	FindByID(context.Context, int64) (model.File, error)
-	MarkReady(context.Context, int64, int64, string, time.Time) (model.File, error)
+	MarkReady(context.Context, int64, int64, string, time.Time, model.FileMediaMetadata) (model.File, error)
 }
 
 type gormFileRepository struct{ db *gorm.DB }
@@ -64,8 +64,13 @@ func (r gormFileRepository) FindByID(ctx context.Context, id int64) (model.File,
 	return file, err
 }
 
-func (r gormFileRepository) MarkReady(ctx context.Context, id, actualSize int64, detectedContentType string, confirmedAt time.Time) (model.File, error) {
+func (r gormFileRepository) MarkReady(ctx context.Context, id, actualSize int64, detectedContentType string, confirmedAt time.Time, metadata model.FileMediaMetadata) (model.File, error) {
 	updates := map[string]any{
+		"media_width":           metadata.MediaWidth,
+		"media_height":          metadata.MediaHeight,
+		"media_duration_ms":     metadata.MediaDurationMs,
+		"thumbnail_available":   metadata.ThumbnailAvailable,
+		"preview_available":     metadata.PreviewAvailable,
 		"actual_size":           actualSize,
 		"detected_content_type": detectedContentType,
 		"status":                model.FileStatusReady,
@@ -367,6 +372,12 @@ func (m *fileManager) CreatePending(ctx context.Context, ownerID int64, req mode
 			resp.ThumbnailHeaders = map[string]string{"Content-Type": "image/jpeg"}
 		}
 	}
+	if isImageContentType(contentType) {
+		if u, e := m.storage.PresignPut(ctx, previewObjectKey(file.ObjectKey), "image/jpeg", expiry); e == nil {
+			resp.PreviewUploadURL = u
+			resp.PreviewHeaders = map[string]string{"Content-Type": "image/jpeg"}
+		}
+	}
 	return resp, nil
 }
 
@@ -419,7 +430,7 @@ func (m *fileManager) AbortMultipart(ctx context.Context, userID, fileID int64, 
 	return m.storage.AbortMultipart(ctx, file.ObjectKey, uploadID)
 }
 
-func (m *fileManager) Confirm(ctx context.Context, userID, fileID int64) (model.FileUploadDTO, error) {
+func (m *fileManager) Confirm(ctx context.Context, userID, fileID int64, hints ...model.MediaDimensions) (model.FileUploadDTO, error) {
 	file, err := m.repo.FindByID(ctx, fileID)
 	if err != nil {
 		return model.FileUploadDTO{}, err
@@ -432,7 +443,7 @@ func (m *fileManager) Confirm(ctx context.Context, userID, fileID int64) (model.
 		if file.ActualSize != nil {
 			size = *file.ActualSize
 		}
-		return model.FileUploadDTO{FileID: file.ID, URL: stableFileURL(file.ID), FileName: file.OriginalName, FileSize: size}, nil
+		return model.FileUploadDTO{FileMediaMetadata: file.FileMediaMetadata, FileID: file.ID, URL: stableFileURL(file.ID), FileName: file.OriginalName, FileSize: size}, nil
 	}
 	if file.Status != model.FileStatusPending {
 		return model.FileUploadDTO{}, errFileNotReady
@@ -452,11 +463,16 @@ func (m *fileManager) Confirm(ctx context.Context, userID, fileID int64) (model.
 	if isImageContentType(detected) {
 		_ = m.storage.EnsureImageThumbnail(ctx, file.ObjectKey, thumbnailObjectKey(file.ObjectKey), actualSize)
 	}
-	ready, err := m.repo.MarkReady(ctx, file.ID, actualSize, detected, time.Now().UTC())
+	var hint model.MediaDimensions
+	if len(hints) > 0 {
+		hint = hints[0]
+	}
+	metadata := m.inspectMedia(ctx, file, detected, hint)
+	ready, err := m.repo.MarkReady(ctx, file.ID, actualSize, detected, time.Now().UTC(), metadata)
 	if err != nil {
 		return model.FileUploadDTO{}, err
 	}
-	return model.FileUploadDTO{FileID: ready.ID, URL: stableFileURL(ready.ID), FileName: ready.OriginalName, FileSize: actualSize}, nil
+	return model.FileUploadDTO{FileMediaMetadata: ready.FileMediaMetadata, FileID: ready.ID, URL: stableFileURL(ready.ID), FileName: ready.OriginalName, FileSize: actualSize}, nil
 }
 
 func (m *fileManager) ResolveAttachment(ctx context.Context, senderID, receiverID, fileID int64) (model.File, error) {
@@ -560,6 +576,9 @@ func (m *fileManager) PresignThumbnail(ctx context.Context, userID, fileID int64
 	if err != nil {
 		return "", err
 	}
+	if file.ThumbnailAvailable != nil && !*file.ThumbnailAvailable {
+		return "", errFileNotReady
+	}
 	thumbnailKey := thumbnailObjectKey(file.ObjectKey)
 	disposition := fmt.Sprintf(`inline; filename="%s"`, cleanDisplayFileName(file.OriginalName+".thumb.jpg"))
 	return m.storage.PresignGet(ctx, thumbnailKey, "image/jpeg", disposition, expiry)
@@ -623,7 +642,7 @@ func (a *App) fileCompleteHandler(c *gin.Context) {
 		}
 	}
 
-	resp, err := a.files.Confirm(c.Request.Context(), userID, fileID)
+	resp, err := a.files.Confirm(c.Request.Context(), userID, fileID, req.MediaDimensions)
 	switch {
 	case errors.Is(err, errFileForbidden):
 		forbidden(c, "无权确认该文件")
@@ -706,6 +725,41 @@ func (a *App) fileThumbnailHandler(c *gin.Context) {
 		return
 	}
 	downloadURL, err := a.files.PresignThumbnail(c.Request.Context(), userID, fileID, fileDownloadExpiry)
+	switch {
+	case errors.Is(err, errFileForbidden):
+		forbidden(c, "无权访问该文件")
+	case errors.Is(err, errFileNotReady), errors.Is(err, gorm.ErrRecordNotFound):
+		c.Status(http.StatusNotFound)
+	case err != nil:
+		respondError(c, http.StatusBadGateway, http.StatusBadGateway, "文件暂时不可用")
+	default:
+		c.Header("Cache-Control", filePrivateCacheValue)
+		c.Redirect(http.StatusFound, downloadURL)
+	}
+}
+
+func (m *fileManager) PresignPreview(ctx context.Context, userID, fileID int64, expiry time.Duration) (string, error) {
+	file, err := m.authorizedReadyFile(ctx, userID, fileID)
+	if err != nil {
+		return "", err
+	}
+	if file.PreviewAvailable == nil || !*file.PreviewAvailable {
+		return "", errFileNotReady
+	}
+	return m.storage.PresignGet(ctx, previewObjectKey(file.ObjectKey), "image/jpeg", fmt.Sprintf(`inline; filename="%s"`, cleanDisplayFileName(file.OriginalName+".preview.jpg")), expiry)
+}
+func (a *App) filePreviewHandler(c *gin.Context) {
+	userID, ok := getUserID(c)
+	if !ok {
+		unauthorized(c)
+		return
+	}
+	fileID, err := strconv.ParseInt(c.Param("fileId"), 10, 64)
+	if err != nil || fileID <= 0 {
+		c.Status(http.StatusNotFound)
+		return
+	}
+	downloadURL, err := a.files.PresignPreview(c.Request.Context(), userID, fileID, fileDownloadExpiry)
 	switch {
 	case errors.Is(err, errFileForbidden):
 		forbidden(c, "无权访问该文件")

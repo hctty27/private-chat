@@ -3,7 +3,7 @@ import { useChatStore } from '../stores/chat'
 import { isDocumentVisible } from '../utils/chatVisibility'
 
 const LOAD_MORE_TRIGGER_PX = 120
-const LOAD_MORE_REARM_PX = 120
+const LOAD_MORE_REARM_PX = 200
 
 export interface ConversationScrollAnchor {
   messageId: number
@@ -12,6 +12,9 @@ export interface ConversationScrollAnchor {
 
 export interface VirtualListController {
   scrollToIndex(index: number, align?: 'start' | 'center' | 'end', offset?: number): void
+  scrollToBottom?(smooth?: boolean): void
+  preservesLayout?: boolean
+  restoreAnchor?(messageId: number, offset: number): Promise<boolean>
 }
 
 export function useChatScroll(
@@ -27,6 +30,12 @@ export function useChatScroll(
 
   let isLoadingMore = false
   let prevMsgCount = 0
+  let priorTail: string | number | undefined
+  let boundList: HTMLElement | null = null
+  let bindingEpoch = 0
+  let loadingEpoch = 0
+  let latestLoadAnchor: ConversationScrollAnchor | null = null
+  let touchStartY: number | null = null
   let loadMoreArmed = true
   let scrollHandler: (() => void) | null = null
   let wasNearBottom = true
@@ -80,21 +89,55 @@ export function useChatScroll(
     }
   }
 
-  function removeScrollListener() {
-    if (listEl.value && scrollHandler) {
-      listEl.value.removeEventListener('scroll', scrollHandler)
-      scrollHandler = null
+  function requestOlder() {
+    if (!loading.value && chatStore.hasMore && loadMoreArmed && boundList && boundList.scrollTop <= LOAD_MORE_TRIGGER_PX) {
+      loadMoreArmed = false
+      void loadMore()
     }
+  }
+  function onWheel(event: WheelEvent) { if (event.deltaY < 0) requestOlder() }
+  function onTouchStart(event: TouchEvent) {
+    touchStartY = event.touches.length === 1 && boundList && boundList.scrollTop <= LOAD_MORE_TRIGGER_PX ? event.touches[0].clientY : null
+  }
+  function onTouchMove(event: TouchEvent) {
+    if (event.touches.length !== 1) touchStartY = null
+    if (touchStartY !== null && event.touches[0].clientY - touchStartY > 32) {
+      touchStartY = null
+      requestOlder()
+    }
+  }
+  function onTouchEnd() { touchStartY = null }
+
+  function removeScrollListener() {
+    bindingEpoch += 1
+    if (boundList && scrollHandler) {
+      boundList.removeEventListener('scroll', scrollHandler)
+      boundList.removeEventListener('wheel', onWheel)
+      boundList.removeEventListener('touchstart', onTouchStart)
+      boundList.removeEventListener('touchmove', onTouchMove)
+      boundList.removeEventListener('touchend', onTouchEnd)
+      boundList.removeEventListener('touchcancel', onTouchEnd)
+    }
+    boundList = null
+    scrollHandler = null
+    touchStartY = null
     disconnectMessageObserver()
   }
 
   function bindScrollListener() {
     removeScrollListener()
     loadMoreArmed = true
+    const epoch = bindingEpoch
     nextTick(() => {
-      if (!listEl.value) return
+      if (!listEl.value || epoch !== bindingEpoch) return
+      boundList = listEl.value
       scrollHandler = onScroll
-      listEl.value.addEventListener('scroll', scrollHandler, { passive: true })
+      boundList.addEventListener('scroll', scrollHandler, { passive: true })
+      boundList.addEventListener('wheel', onWheel, { passive: true })
+      boundList.addEventListener('touchstart', onTouchStart, { passive: true })
+      boundList.addEventListener('touchmove', onTouchMove, { passive: true })
+      boundList.addEventListener('touchend', onTouchEnd, { passive: true })
+      boundList.addEventListener('touchcancel', onTouchEnd, { passive: true })
       wasNearBottom = isNearBottom(80)
       syncMessageObserver()
     })
@@ -123,9 +166,12 @@ export function useChatScroll(
       bottomSettleFrame = null
     }
 
-    requestAnimationFrame(() => {
+    const target = listEl.value
+    bottomSettleFrame = requestAnimationFrame(() => {
+      bottomSettleFrame = null
       const el = listEl.value
-      if (!el) return
+      if (!el || el !== target) return
+      if (virtualList?.value?.scrollToBottom) { virtualList.value.scrollToBottom(smooth); return }
       el.scrollTo({
         top: el.scrollHeight,
         behavior: smooth ? 'smooth' : 'auto',
@@ -190,7 +236,9 @@ export function useChatScroll(
     if (!chatStore.messages.some((message) => message.id === anchor.messageId)) return false
 
     await nextTick()
-    const restored = await restoreAnchorPosition(anchor)
+    const restored = virtualList?.value?.restoreAnchor
+      ? await virtualList.value.restoreAnchor(anchor.messageId, anchor.offset)
+      : await restoreAnchorPosition(anchor)
     wasNearBottom = isNearBottom(80)
     return restored
   }
@@ -245,33 +293,37 @@ export function useChatScroll(
     updateBottomButton()
     if (!messageObserver) scheduleReadCheck()
 
-    if (loading.value || !chatStore.hasMore || !loadMoreArmed) return
-    if (scrollTop <= LOAD_MORE_TRIGGER_PX) {
-      loadMoreArmed = false
-      void loadMore()
-    }
+    if (loading.value && !virtualList?.value?.preservesLayout) latestLoadAnchor = captureVisibleAnchor()
+    requestOlder()
   }
 
   async function loadMore() {
-    if (!listEl.value || loading.value || !chatStore.hasMore) return
+    if (!listEl.value || loading.value || isLoadingMore || !chatStore.hasMore) return
     loading.value = true
     loadMoreError.value = ''
     isLoadingMore = true
-    const anchor = captureVisibleAnchor()
+    const epoch = ++loadingEpoch
+    const contact = chatStore.currentContact?.userId
+    const element = listEl.value
+    latestLoadAnchor = virtualList?.value?.preservesLayout ? null : captureVisibleAnchor()
 
     try {
       const loaded = await chatStore.loadMessages('loadMore')
+      if (epoch !== loadingEpoch || contact !== chatStore.currentContact?.userId || element !== listEl.value) return
       if (!loaded) {
         loadMoreError.value = '历史消息加载失败，点击重试'
         return
       }
 
       await nextTick()
-      if (anchor) await restoreAnchorPosition(anchor)
+      if (latestLoadAnchor && !virtualList?.value?.preservesLayout) await restoreAnchorPosition(latestLoadAnchor)
       syncMessageObserver()
     } finally {
-      isLoadingMore = false
-      loading.value = false
+      if (epoch === loadingEpoch) {
+        latestLoadAnchor = null
+        isLoadingMore = false
+        loading.value = false
+      }
     }
   }
 
@@ -338,8 +390,19 @@ export function useChatScroll(
     document.addEventListener('visibilitychange', onVisibilityChange)
   }
 
-  function onContactChange(options: { scrollToBottom?: boolean } = {}) {
+  const keyOf = (message: (typeof chatStore.messages)[number]) => message.clientMsgId || message.id
+  function resetTail() {
+    const last = chatStore.messages[chatStore.messages.length - 1]
+    priorTail = last ? keyOf(last) : undefined
     prevMsgCount = chatStore.messages.length
+  }
+
+  function onContactChange(options: { scrollToBottom?: boolean } = {}) {
+    loadingEpoch += 1
+    loading.value = false
+    isLoadingMore = false
+    loadMoreError.value = ''
+    resetTail()
     newMessageCount.value = 0
     showBottomButton.value = false
 
@@ -348,22 +411,17 @@ export function useChatScroll(
   }
 
   function onMessagesChange() {
-    const currentMsgCount = chatStore.messages.length
-    const addedCount = currentMsgCount - prevMsgCount
-
-    if (!isLoadingMore && addedCount > 0) {
+    const messages = chatStore.messages
+    const previousIndex = priorTail === undefined ? -1 : messages.findIndex(message => keyOf(message) === priorTail)
+    const appended = previousIndex >= 0 ? messages.slice(previousIndex + 1) : (!isLoadingMore && prevMsgCount === 0 ? messages : [])
+    const incoming = appended.filter(message => message.senderId !== uid.value)
+    if (incoming.length) {
       if (wasNearBottom) {
         newMessageCount.value = 0
-        const appended = chatStore.messages.slice(-addedCount)
-        if (appended.some((message) => message.senderId !== uid.value)) {
-          scrollToBottom(false)
-        }
-      } else {
-        newMessageCount.value += addedCount
-      }
+        if (!virtualList?.value?.preservesLayout) scrollToBottom(false)
+      } else newMessageCount.value += incoming.length
     }
-
-    prevMsgCount = currentMsgCount
+    resetTail()
     updateBottomButton()
     nextTick(() => {
       syncMessageObserver()
@@ -380,14 +438,16 @@ export function useChatScroll(
 
   function onListReady(el: HTMLElement | null) {
     if (el) bindScrollListener()
+    else { loadingEpoch += 1; loading.value = false; isLoadingMore = false; removeScrollListener() }
   }
 
   function onSelectContact() {
-    prevMsgCount = chatStore.messages.length
+    resetTail()
     scrollToBottomAndClear(false)
   }
 
   function cleanup() {
+    loadingEpoch += 1
     removeScrollListener()
     if (bottomSettleFrame !== null) cancelAnimationFrame(bottomSettleFrame)
     if (readCheckTimer) clearTimeout(readCheckTimer)

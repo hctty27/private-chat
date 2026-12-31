@@ -295,6 +295,7 @@ func (a *App) routes() (*gin.Engine, error) {
 			protected.POST("/files/:fileId/multipart/abort", a.fileMultipartAbortHandler)
 			protected.GET("/files/:fileId/content", a.fileContentHandler)
 			protected.GET("/files/:fileId/thumbnail", a.fileThumbnailHandler)
+			protected.GET("/files/:fileId/preview", a.filePreviewHandler)
 
 			// Compatibility window for migrated historical URLs only. New uploads use fileId.
 			protected.GET("/file/download/:objectName", a.requireLegacyFileAccess(), a.downloadHandler)

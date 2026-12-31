@@ -114,3 +114,74 @@ describe('MediaPreview local image gestures', () => {
     expect(document.querySelector('video')?.controls).toBe(true)
   })
 })
+
+describe('MediaPreview gallery and progressive images', () => {
+  it('provides the thumbnail and a single real viewing source, changing to the original only explicitly when a rendition exists', async () => {
+    const wrapper = mount(MediaPreview, { attachTo: document.body, props: {
+      visible: true, items: [
+        { id: 'a', type: 'image', url: '/api/files/1/download', thumbnailUrl: '/api/files/1/thumbnail', viewUrl: '/api/files/1/view' },
+      ], activeId: 'a',
+    }, global: { stubs: { transition: true } } })
+    try {
+      await nextTick()
+      expect(document.querySelector('.media-thumbnail')?.getAttribute('src')).toBe('/api/files/1/thumbnail')
+      expect(document.querySelector('.media-img')?.getAttribute('src')).toBe('/api/files/1/view')
+      document.querySelector('.media-thumbnail')?.dispatchEvent(new Event('load'))
+      document.querySelector('.media-img')?.dispatchEvent(new Event('load'))
+      await nextTick()
+      expect(document.querySelector('.media-thumbnail')).toBeNull()
+      ;(document.querySelector('.detail-button') as HTMLButtonElement).click()
+      await nextTick()
+      expect(document.querySelector('.media-img')?.getAttribute('src')).toBe('/api/files/1/download')
+    } finally { wrapper.unmount() }
+  })
+
+  it('uses a stable selected identity for adjacent swipes and keyboard navigation; ignores cancelled/pinched swipes', async () => {
+    const wrapper = mount(MediaPreview, { attachTo: document.body,
+      props: { visible: true, items: [
+        { id: 1, type: 'image', url: '/one.jpg' },
+        { id: 2, type: 'image', url: '/two.jpg' },
+        { id: 3, type: 'video', url: '/three.mp4' },
+      ], activeId: 2 },
+      global: { stubs: { transition: true } } })
+    try {
+      await nextTick()
+      const stage = document.querySelector<HTMLElement>('.image-stage')!
+      const image = stage.querySelector('img')!
+      Object.defineProperties(stage, { clientWidth: { value: 400 }, clientHeight: { value: 600 } })
+      Object.defineProperties(image, { offsetWidth: { value: 400 }, offsetHeight: { value: 400 } })
+      stage.getBoundingClientRect = () => new DOMRect(0, 0, 400, 600)
+      image.dispatchEvent(new Event('load'))
+      await nextTick()
+      pointer(image, 'pointerdown', 1, 320, 200)
+      pointer(stage, 'pointermove', 1, 140, 205)
+      pointer(stage, 'pointerup', 1, 140, 205)
+      expect(wrapper.emitted('select')).toEqual([[3]])
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }))
+      expect(wrapper.emitted('select')).toEqual([[3], [1]])
+      pointer(image, 'pointerdown', 1, 320, 200)
+      pointer(stage, 'pointermove', 1, 140, 205)
+      pointer(stage, 'pointercancel', 1, 140, 205)
+      pointer(stage, 'pointerup', 1, 140, 205)
+      expect(wrapper.emitted('select')).toHaveLength(2)
+      pointer(image, 'pointerdown', 1, 150, 300)
+      pointer(image, 'pointerdown', 2, 250, 300)
+      pointer(stage, 'pointermove', 1, 100, 300)
+      pointer(stage, 'pointermove', 2, 300, 300)
+      pointer(stage, 'pointerup', 2, 300, 300)
+      pointer(stage, 'pointermove', 1, 30, 300)
+      pointer(stage, 'pointerup', 1, 30, 300)
+      expect(wrapper.emitted('select')).toHaveLength(2)
+    } finally { wrapper.unmount() }
+  })
+
+  it('closes on a deliberate downward swipe only at resting zoom', async () => {
+    mounted = setup()
+    const { wrapper, stage, image } = mounted
+    await nextTick()
+    pointer(image, 'pointerdown', 1, 200, 100)
+    pointer(stage, 'pointermove', 1, 205, 245)
+    pointer(stage, 'pointerup', 1, 205, 245)
+    expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+})

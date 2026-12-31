@@ -1,5 +1,5 @@
 <template>
-  <div class="media-message-card" :class="mediaClass">
+  <div ref="cardEl" class="media-message-card" :class="mediaClass" :style="frameStyle">
     <button
       v-if="message.msgType === 2"
       class="image-card"
@@ -10,10 +10,10 @@
     >
       <span class="image-shell">
         <img
-          v-if="message.fileUrl && !imageFailed"
+          v-if="near && imageSrc && !imageFailed"
           ref="imageEl"
           :src="imageSrc"
-          :loading="lazyImage ? 'lazy' : undefined"
+
           decoding="async"
           :class="{ loaded: imageLoaded }"
           alt=""
@@ -21,7 +21,7 @@
           @error="onImageError"
         />
         <span v-if="!imageLoaded || imageFailed" class="media-placeholder image-placeholder" aria-hidden="true">
-          <span v-if="imageFailed">点击查看原图</span>
+          <span v-if="imageFailed || (message.fileUrl && !imageSrc)">点击查看原图</span>
           <span v-else-if="!message.fileUrl">图片</span>
         </span>
       </span>
@@ -29,7 +29,8 @@
 
     <VideoMessageCard
       v-else-if="message.msgType === 5 && message.fileUrl"
-      :poster-url="posterUrl"
+      :poster-url="near ? posterUrl : ''"
+      :duration="duration"
       :file-name="message.fileName"
       @open="openVideo"
     />
@@ -93,14 +94,14 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import AudioMessageCard from './AudioMessageCard.vue'
 import VideoMessageCard from './VideoMessageCard.vue'
 import type { Message } from '../types'
+import { mediaFrame, mediaDuration, type MediaMetadata } from '../utils/mediaFrame'
+import { useNearMediaViewport } from '../composables/useNearMediaViewport'
 
 const props = withDefaults(defineProps<{
   message: Message
-  lazyImage?: boolean
   voiceTapDelayMs?: number
   suppressVoicePlaybackUntil?: number
 }>(), {
-  lazyImage: true,
   voiceTapDelayMs: 0,
   suppressVoicePlaybackUntil: 0,
 })
@@ -111,17 +112,25 @@ const emit = defineEmits<{
   cancel: []
 }>()
 
+const cardEl = ref<HTMLElement | null>(null)
+const near = useNearMediaViewport(cardEl)
+const metadata = computed(() => props.message as Message & MediaMetadata)
+const frameStyle = computed(() => {
+  const frame = mediaFrame(metadata.value, props.message.msgType === 5, 1000)
+  return { '--media-width': frame.width + 'px', '--media-ratio': String(frame.ratio) }
+})
+const duration = computed(() => mediaDuration(metadata.value.mediaDurationMs))
 const imageEl = ref<HTMLImageElement | null>(null)
 const imageLoaded = ref(false)
 const imageFailed = ref(false)
 const posterUrl = computed(() => (
-  props.message.fileId ? `/api/files/${props.message.fileId}/thumbnail` : ''
+  props.message.fileId && metadata.value.thumbnailAvailable !== false ? `/api/files/${props.message.fileId}/thumbnail` : ''
 ))
 
 const imageSrc = computed(() => {
   if (!props.message.fileUrl) return ''
-  if (!props.message.fileId) return props.message.fileUrl
-  return `/api/files/${props.message.fileId}/thumbnail`
+  if (!props.message.fileId) return props.message.fileUrl.startsWith('blob:') ? props.message.fileUrl : ''
+  return posterUrl.value
 })
 
 const normalizedProgress = computed(() => {
@@ -189,7 +198,7 @@ function syncImageState() {
 
 onMounted(syncImageState)
 
-watch(imageSrc, async () => {
+watch([imageSrc, near], async () => {
   imageLoaded.value = false
   imageFailed.value = false
   await nextTick()
@@ -210,7 +219,7 @@ watch(imageSrc, async () => {
 .image-card,
 .video-pending {
   display: block;
-  width: min(220px, 60vw);
+  width: min(var(--media-width, 220px), 60vw);
   max-width: 100%;
   padding: 0;
   overflow: hidden;
@@ -231,7 +240,7 @@ watch(imageSrc, async () => {
   position: relative;
   display: block;
   width: 100%;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: var(--media-ratio, 4 / 3);
   overflow: hidden;
   background: #e8e8e8;
 }
@@ -274,7 +283,7 @@ watch(imageSrc, async () => {
 
 .video-pending {
   position: relative;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: var(--media-ratio, 16 / 9);
   background:
     radial-gradient(circle at 50% 45%, rgba(255,255,255,0.08), transparent 34%),
     linear-gradient(145deg, #2d2d2d, #151515);

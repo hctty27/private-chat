@@ -11,8 +11,11 @@ export function useConversationScrollMemory(): ConversationScrollMemory {
   const anchors = new Map<number, ConversationScrollAnchor>()
 
   function remember(contactId: number, anchor: ConversationScrollAnchor | null) {
-    if (anchor) anchors.set(contactId, { ...anchor })
-    else anchors.delete(contactId)
+    anchors.delete(contactId)
+    if (anchor) {
+      anchors.set(contactId, { ...anchor })
+      if (anchors.size > 8) anchors.delete(anchors.keys().next().value!)
+    }
   }
 
   function get(contactId: number) {

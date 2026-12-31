@@ -15,6 +15,7 @@
         @error="posterError = true"
       />
       <span v-else class="video-placeholder" aria-hidden="true"></span>
+      <span v-if="duration" class="video-duration">{{ duration }}</span>
       <span class="video-shade" aria-hidden="true"></span>
       <span class="play-button" aria-hidden="true">
         <span class="play-icon"></span>
@@ -29,6 +30,7 @@ import { ref, watch } from 'vue'
 const props = defineProps<{
   posterUrl?: string | null
   fileName?: string | null
+  duration?: string
 }>()
 
 defineEmits<{ open: [event: MouseEvent] }>()
@@ -43,7 +45,7 @@ watch(() => props.posterUrl, () => {
 <style scoped>
 .video-card {
   display: block;
-  width: min(240px, 60vw);
+  width: min(var(--media-width, 240px), 60vw);
   max-width: 100%;
   padding: 0;
   overflow: hidden;
@@ -61,7 +63,7 @@ watch(() => props.posterUrl, () => {
   position: relative;
   display: block;
   width: 100%;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: var(--media-ratio, 16 / 9);
   overflow: hidden;
   background: #111;
 }
@@ -80,7 +82,7 @@ watch(() => props.posterUrl, () => {
   width: 100%;
   height: 100%;
   display: block;
-  object-fit: cover;
+  object-fit: contain;
 }
 
 .video-placeholder {
@@ -127,9 +129,16 @@ watch(() => props.posterUrl, () => {
   transform: translate(-50%, -50%) scale(0.94);
 }
 
-@media (max-width: 767px) {
-  .video-card {
-    width: min(68vw, 240px, 56dvh);
-  }
+.video-duration {
+  position: absolute;
+  z-index: 2;
+  bottom: 8px;
+  right: 8px;
+  background: rgba(0,0,0,.65);
+  border-radius: 6px;
+  padding: 3px 6px;
+  color: #fff;
+  font: 12px/1.2 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
 }
 </style>

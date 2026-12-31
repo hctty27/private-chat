@@ -38,12 +38,19 @@ CREATE TABLE IF NOT EXISTS t_file (
     actual_size           BIGINT,
     claimed_content_type  VARCHAR(128) NOT NULL DEFAULT 'application/octet-stream',
     detected_content_type VARCHAR(128),
+    media_width           INTEGER,
+    media_height          INTEGER,
+    media_duration_ms     BIGINT,
+    thumbnail_available   BOOLEAN,
+    preview_available     BOOLEAN,
     status                VARCHAR(16) NOT NULL DEFAULT 'pending',
     created_at            TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     confirmed_at          TIMESTAMPTZ,
     CONSTRAINT uk_file_object_conversation UNIQUE (object_key, conversation_id),
     CONSTRAINT ck_file_expected_size CHECK (expected_size >= 0 AND expected_size <= 524288000),
     CONSTRAINT ck_file_actual_size CHECK (actual_size IS NULL OR (actual_size >= 0 AND actual_size <= 524288000)),
+    CONSTRAINT ck_file_media_dimensions CHECK ((media_width IS NULL AND media_height IS NULL) OR (media_width IS NOT NULL AND media_height IS NOT NULL AND media_width BETWEEN 1 AND 16384 AND media_height BETWEEN 1 AND 16384 AND media_width::BIGINT * media_height <= 100000000)),
+    CONSTRAINT ck_file_media_duration CHECK (media_duration_ms BETWEEN 1 AND 86400000),
     CONSTRAINT ck_file_status CHECK (status IN ('pending', 'ready'))
 );
 

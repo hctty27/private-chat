@@ -123,8 +123,12 @@ func toMessageDTO(msg model.Message, loc *time.Location) model.MessageDTO {
 			FileName:  msg.ReplyTo.FileName,
 		}
 	}
+	var media model.FileMediaMetadata
+	if msg.File != nil && msg.FileID != nil && msg.File.ID == *msg.FileID && msg.File.OwnerID == msg.SenderID && msg.File.ConversationID == msg.ConversationID && msg.File.Status == model.FileStatusReady {
+		media = msg.File.FileMediaMetadata
+	}
 	return model.MessageDTO{
-		ID:               msg.ID,
+		FileMediaMetadata: media, ID: msg.ID,
 		ConversationID:   msg.ConversationID,
 		SenderID:         msg.SenderID,
 		ReceiverID:       msg.ReceiverID,

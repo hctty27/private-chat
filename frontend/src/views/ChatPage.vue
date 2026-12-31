@@ -113,8 +113,8 @@
                   <MediaMessageCard
                     v-else-if="isRichMediaMessage(message)"
                     :message="message"
-                    :lazy-image="shouldLazyLoadImage(index)"
-                    @open="openMediaFromBubble"
+
+                    @open="openMediaFromBubble(message, $event)"
                     @retry="retryMessageByClientId(message.clientMsgId)"
                     @cancel="cancelUploadByClientId(message.clientMsgId)"
                   />
@@ -229,6 +229,9 @@
       :url="previewUrl"
       :type="previewType"
       :poster-url="previewPosterUrl"
+      :items="gallery.items.value"
+      :active-id="gallery.activeId.value ?? undefined"
+      @select="gallery.select"
       @close="previewVisible = false"
     />
 
@@ -277,6 +280,8 @@ import ConnectionNotice from '../components/ConnectionNotice.vue'
 import ConversationMessageState from '../components/ConversationMessageState.vue'
 import MediaPreview from '../components/MediaPreview.vue'
 import MediaMessageCard from '../components/MediaMessageCard.vue'
+import { useChatMediaGallery } from '../composables/useChatMediaGallery'
+import { useConversationScrollMemory } from '../composables/useConversationScrollMemory'
 import VoiceRecorderButton from '../components/VoiceRecorderButton.vue'
 import MessageStatusIndicator from '../components/MessageStatusIndicator.vue'
 import NewMessageButton from '../components/NewMessageButton.vue'
@@ -305,17 +310,15 @@ const inputBarEl = ref<HTMLElement | null>(null)
 const fileEl = ref<HTMLInputElement | null>(null)
 const emojiOpen = ref(false)
 const { preserveEmojiFocus, closeEmojiPicker } = useComposerPopover({ open: emojiOpen, composer: inputBarEl, list: listEl, input: inputEl, close: () => { emojiOpen.value = false } })
-const previewVisible = ref(false)
-const previewUrl = ref('')
-const previewType = ref<'image' | 'video'>('image')
-const previewPosterUrl = ref('')
+const gallery = useChatMediaGallery(() => chatStore.messages, () => chatStore.currentContact?.userId, uid)
+const { previewVisible, previewUrl, previewType, previewPosterUrl } = gallery
+const scrollMemory = useConversationScrollMemory()
 const dragActive = ref(false)
 const isIOS = isIOSDevice()
 
 const messageContext = useMessageContextMenu()
 const closeMessageMenu = messageContext.close
 const replyingTo = ref<Message | null>(null)
-const EAGER_IMAGE_TAIL_COUNT = 8
 let selectionSeq = 0
 let dragDepth = 0
 
@@ -348,7 +351,6 @@ const {
   hasInlineMediaStatus,
   pendingMediaText,
   bubbleType,
-  videoPosterUrl,
 } = useChatMessageUi(uid)
 
 onMounted(async () => {
@@ -371,21 +373,22 @@ watch(() => chatStore.currentContact?.userId, () => {
   nextTick(grow)
 })
 watch(listEl, (el) => { scroll.onListReady(el) })
+watch(() => chatStore.messages, () => { scroll.onMessagesChange() })
 watch(() => chatStore.messages.length, () => { scroll.onMessagesChange() })
 watch(() => chatStore.messages, closeMessageMenu)
 
-function shouldLazyLoadImage(index: number) {
-  return index < chatStore.messages.length - EAGER_IMAGE_TAIL_COUNT
-}
-
 async function pickContact(id: number) {
+  const previous = chatStore.currentContact?.userId
+  if (previous) scrollMemory.remember(previous, scroll.isNearBottom(80) ? null : scroll.captureVisibleAnchor())
   const seq = ++selectionSeq
   await chatStore.selectContact(id)
   if (seq !== selectionSeq || chatStore.currentContact?.userId !== id) return
 
   await nextTick()
   if (seq !== selectionSeq) return
-  scroll.onContactChange({ scrollToBottom: true })
+  scroll.onContactChange({ scrollToBottom: false })
+  const anchor = scrollMemory.get(id)
+  if (!anchor || !await scroll.restoreVisibleAnchor(anchor)) scroll.scrollToBottom(false)
 }
 
 async function retryInitialMessages() {
@@ -393,20 +396,12 @@ async function retryInitialMessages() {
   if (loaded) scroll.scrollToBottomAndClear(false)
 }
 
-function openPreview(url: string, type: 'image' | 'video', posterUrl = '') {
-  previewUrl.value = url
-  previewType.value = type
-  previewPosterUrl.value = type === 'video' ? posterUrl : ''
-  previewVisible.value = true
+function openPreview(message: Message) {
+  gallery.open(message)
 }
 
-function openMediaFromBubble(
-  _event: MouseEvent,
-  type: 'image' | 'video',
-  url: string,
-  posterUrl = '',
-) {
-  openPreview(url, type, posterUrl)
+function openMediaFromBubble(message: Message, _event: MouseEvent) {
+  openPreview(message)
 }
 
 function startCurrentCall(kind: CallType) {
@@ -427,6 +422,7 @@ function stopCallBeforeLogout() {
 
 function logout() {
   stopCallBeforeLogout()
+  scrollMemory.clearAll()
   drafts.clearAll()
   attachmentComposer.cancel()
   closeMessageMenu()
@@ -533,11 +529,7 @@ async function handleMessageAction(action: MessageAction) {
     return
   }
   if (action === 'view' && message.fileUrl) {
-    openPreview(
-      message.fileUrl,
-      message.msgType === 2 ? 'image' : 'video',
-      message.msgType === 5 ? videoPosterUrl(message) : '',
-    )
+    openPreview(message)
     return
   }
   if (action === 'open' && message.fileUrl) {
@@ -577,7 +569,7 @@ html, body, #app { margin: 0; padding: 0; width: 100%; height: 100%; overflow: h
 .chat-head-actions { display: flex; align-items: center; flex: 0 0 auto; flex-wrap: nowrap; margin-left: auto; }
 .ch-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 15px; font-weight: 500; color: #111; }
 .ch-status { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; color: #999; }
-.msg-scroll { flex: 1; overflow-y: auto; padding: 12px; background: #ededed; }
+.msg-scroll { flex: 1; overflow-y: auto; overflow-anchor: none; padding: 12px; background: #ededed; }
 :deep(.new-message-button) { position: absolute; right: 24px; bottom: 74px; z-index: 5; }
 .load-more { text-align: center; height: 44px; padding: 0 8px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 8px; }
 .load-text { font-size: 12px; color: #999; }

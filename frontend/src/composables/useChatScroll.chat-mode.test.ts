@@ -150,7 +150,7 @@ describe('useChatScroll native chat mode', () => {
       await Promise.resolve()
       expect(loadMessages).toHaveBeenCalledTimes(1)
 
-      container.scrollTop = 160
+      container.scrollTop = 240
       container.dispatchEvent(new Event('scroll'))
       container.scrollTop = 100
       container.dispatchEvent(new Event('scroll'))

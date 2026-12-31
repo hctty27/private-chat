@@ -46,7 +46,20 @@ type MessageReplyDTO struct {
 	FileName  *string `json:"fileName"`
 }
 
+type MediaDimensions struct {
+	MediaWidth      *int   `json:"mediaWidth,omitempty" gorm:"column:media_width"`
+	MediaHeight     *int   `json:"mediaHeight,omitempty" gorm:"column:media_height"`
+	MediaDurationMs *int64 `json:"mediaDurationMs,omitempty" gorm:"column:media_duration_ms"`
+}
+
+type FileMediaMetadata struct {
+	MediaDimensions    `gorm:"embedded"`
+	ThumbnailAvailable *bool `json:"thumbnailAvailable,omitempty" gorm:"column:thumbnail_available"`
+	PreviewAvailable   *bool `json:"previewAvailable,omitempty" gorm:"column:preview_available"`
+}
+
 type MessageDTO struct {
+	FileMediaMetadata
 	ID               int64            `json:"id"`
 	ConversationID   string           `json:"conversationId"`
 	SenderID         int64            `json:"senderId"`
@@ -71,10 +84,11 @@ type MessagePageDTO struct {
 }
 
 type FileUploadDTO struct {
-	FileID   int64  `json:"fileId"`
-	URL      string `json:"url"`
-	FileName string `json:"fileName"`
-	FileSize int64  `json:"fileSize"`
+	FileMediaMetadata `gorm:"embedded"`
+	FileID            int64  `json:"fileId"`
+	URL               string `json:"url"`
+	FileName          string `json:"fileName"`
+	FileSize          int64  `json:"fileSize"`
 }
 
 type FilePresignUploadRequest struct {
@@ -95,6 +109,7 @@ type FileMultipartCompletedPart struct {
 }
 
 type FileMultipartCompleteRequest struct {
+	MediaDimensions
 	UploadID string                       `json:"uploadId"`
 	Parts    []FileMultipartCompletedPart `json:"parts"`
 }
@@ -104,6 +119,8 @@ type FileMultipartAbortRequest struct {
 }
 
 type FilePresignUploadDTO struct {
+	PreviewUploadURL   string                       `json:"previewUploadUrl,omitempty"`
+	PreviewHeaders     map[string]string            `json:"previewHeaders,omitempty"`
 	FileID             int64                        `json:"fileId"`
 	UploadMode         string                       `json:"uploadMode"`
 	UploadURL          string                       `json:"uploadUrl,omitempty"`
@@ -141,6 +158,7 @@ type Relation struct {
 func (Relation) TableName() string { return "t_relation" }
 
 type File struct {
+	FileMediaMetadata   `gorm:"embedded"`
 	ID                  int64      `gorm:"column:id;primaryKey;autoIncrement"`
 	ObjectKey           string     `gorm:"column:object_key"`
 	OwnerID             int64      `gorm:"column:owner_id"`
@@ -158,6 +176,7 @@ type File struct {
 func (File) TableName() string { return "t_file" }
 
 type Message struct {
+	File             *File     `gorm:"foreignKey:FileID;references:ID"`
 	ID               int64     `gorm:"column:id;primaryKey;autoIncrement"`
 	ConversationID   string    `gorm:"column:conversation_id"`
 	SenderID         int64     `gorm:"column:sender_id"`
