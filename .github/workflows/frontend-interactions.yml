@@ -39,6 +39,19 @@ jobs:
         run: |
           python -m pip install playwright==1.62.0
           python -m playwright install --with-deps chromium webkit
+      - name: Verify landscape glass inner padding on Chromium and WebKit
+        env:
+          PRIVATE_CHAT_LANDSCAPE_OUT: ${{ runner.temp }}/private-chat-landscape-preview
+        run: |
+          for engine in chromium webkit; do
+            PRIVATE_CHAT_BROWSER="$engine" python -u scripts/test-landscape-glass-insets-browser.py
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-landscape-glass-preview
+          path: ${{ runner.temp }}/private-chat-landscape-preview/*.png
+          if-no-files-found: warn
       - name: Generate actual compact connection status previews
         env:
           PRIVATE_CHAT_CONNECTION_OUT: ${{ runner.temp }}/private-chat-connection-preview

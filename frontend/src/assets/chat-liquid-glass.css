@@ -215,6 +215,12 @@
 @media (max-height:480px) and (pointer:coarse) {
   :root .mobile-root .chat-page .chat-head{min-height:56px}
 }
+@media (orientation:landscape) and (max-height:480px) and (pointer:coarse) {
+  /* The outer glass margins already clear the landscape notch. Do not count
+     the same safe-area inset again in the header and composer controls. */
+  :root .mobile-root .chat-page .chat-head{padding-inline:7px!important}
+  :root .mobile-root .chat-page .input-row{padding-inline:3px!important}
+}
 @media (prefers-reduced-motion:reduce) {
   :root :is(.attachment-overlay,.message-action-overlay,.private-login,.centered-toast) * {animation-duration:.01ms!important;transition-duration:.01ms!important}
   :root :is(.attachment-overlay,.message-action-overlay){animation-duration:.01ms!important;transition-duration:.01ms!important}
