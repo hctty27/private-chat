@@ -63,7 +63,7 @@ def report(trace):
                 measuredSteps=len(visual_steps))
 
 def exercise(browser,engine,dist,label):
-    context=browser.new_context(viewport={'width':390,'height':844},device_scale_factor=2,is_mobile=True,has_touch=True,
+    context=browser.new_context(viewport={'width':390,'height':844},device_scale_factor=2,is_mobile=engine=='chromium',has_touch=engine=='chromium',
        user_agent='Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 Version/26.0 Mobile/15E148 Safari/604.1' if engine=='webkit' else None)
     page=context.new_page();state=f.setup(page,dist)
     held=[];pending=False
@@ -77,6 +77,26 @@ def exercise(browser,engine,dist,label):
     page.goto(f.ORIGIN+'/m/chat');page.locator('.contact-item').first.click()
     expect(page.locator('[data-msg-id="100"]')).to_be_visible()
     page.wait_for_timeout(350)
+    # A small intentional scroll away from the bottom must not be pulled
+    # back by the idle anchor's normal near-bottom threshold.
+    el=page.locator('.msg-scroll');box=el.bounding_box();assert box
+    xx=box['x']+box['width']*.5;yy=box['y']+box['height']*.35
+    early=context.new_cdp_session(page) if engine=='chromium' else None
+    if early:
+        early.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':xx,'y':yy,'id':1}]})
+        for n in (15,30,45,60):
+            early.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':xx,'y':yy+n,'id':1}]})
+            page.wait_for_timeout(110)
+        early.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]});early.detach()
+    else:
+        el.evaluate("""(e)=>{const ev=new Event('touchstart',{bubbles:true});Object.defineProperty(ev,'touches',{value:[{clientY:100}]});e.dispatchEvent(ev)}""")
+        page.mouse.move(xx,yy);page.mouse.wheel(0,-40)
+        page.wait_for_timeout(100)
+        el.evaluate("""e=>{const ev=new Event('touchend',{bubbles:true});Object.defineProperty(ev,'touches',{value:[]});e.dispatchEvent(ev)}""")
+    page.wait_for_timeout(450)
+    distance=el.evaluate('e=>e.scrollHeight-e.clientHeight-e.scrollTop')
+    print(label,engine,'short-swipe remaining distance',round(distance,2),flush=True)
+    if label=='candidate':assert distance>8,distance
     # Preload all historical pages to exercise the virtual window without
     # conflating every frame with history fetch; later scenario tests prepend.
     for expected in range(1,5):
@@ -132,10 +152,46 @@ def exercise(browser,engine,dist,label):
     context.close()
     return stats
 
+def exercise_active_prepend(browser,engine,dist,label):
+    context=browser.new_context(viewport={'width':390,'height':844},is_mobile=engine=='chromium',has_touch=engine=='chromium',device_scale_factor=1,
+        user_agent='Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 Version/26.0 Mobile/15E148 Safari/604.1')
+    page=context.new_page();state=f.setup(page,dist,hold=True)
+    page.goto(f.ORIGIN+'/m/chat');page.locator('.contact-item').first.click()
+    expect(page.locator('[data-msg-id="100"]')).to_be_visible();page.wait_for_timeout(350)
+    el=page.locator('.msg-scroll');f.at_scroll(page,40)
+    for _ in range(50):
+        if state['pending']:break
+        page.wait_for_timeout(50)
+    assert state['pending']
+    box=el.bounding_box();x=box['x']+box['width']/2;y=box['y']+box['height']*.25
+    cdp=context.new_cdp_session(page) if engine=='chromium' else None
+    if cdp:
+        cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':x,'y':y,'id':1}]})
+        cdp.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':x,'y':y+50,'id':1}]})
+    else:
+        el.evaluate("""e=>{for(const [name,y] of [['touchstart',100],['touchmove',150]]){const ev=new Event(name,{bubbles:true});Object.defineProperty(ev,'touches',{value:[{clientY:y}]});e.dispatchEvent(ev)}}""")
+        page.mouse.move(x,y);page.mouse.wheel(0,-50)
+    page.wait_for_timeout(100)
+    # Fetch had already started; deliver the response while the finger remains
+    # physically down. Candidate must hold the prepend until touch/settle.
+    state['release']()
+    page.wait_for_timeout(180)
+    premature=page.locator('[data-msg-id="80"]').count()>0
+    if label=='candidate':assert not premature,('history inserted while touch active',engine)
+    if cdp:cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+    else:el.evaluate("""e=>{const ev=new Event('touchend',{bubbles:true});Object.defineProperty(ev,'touches',{value:[]});e.dispatchEvent(ev)}""")
+    page.wait_for_timeout(650)
+    expect(page.locator('[data-msg-id="80"]')).to_be_visible(timeout=5000)
+    print(label,engine,'active prepend inserted before release:',premature,'then present after idle',flush=True)
+    assert not state['errors'],state['errors']
+    context.close()
+
 if __name__=='__main__':
  with sync_playwright() as p:
     for engine in os.environ.get('JITTER_ENGINES','chromium,webkit').split(','):
         exe=os.environ.get('CHROMIUM_PATH') if engine=='chromium' else None
         browser=getattr(p,engine).launch(**({'executable_path':exe,'args':['--no-sandbox']} if exe else {}))
-        exercise(browser,engine,pathlib.Path(os.environ.get('JITTER_DIST',str(ROOT/'dist'))),os.environ.get('JITTER_LABEL','candidate'))
+        dist=pathlib.Path(os.environ.get('JITTER_DIST',str(ROOT/'dist')));label=os.environ.get('JITTER_LABEL','candidate')
+        exercise(browser,engine,dist,label)
+        exercise_active_prepend(browser,engine,dist,label)
         browser.close()

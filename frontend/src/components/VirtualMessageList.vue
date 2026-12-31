@@ -30,13 +30,17 @@ const measuredHeights = new Map<string, number>()
 
 const keys = computed(() => props.items.map(item => item.clientMsgId || `message:${item.id}`))
 
+// Estimate only when message data or viewport width changes, not on every
+// ResizeObserver measurement/version update.
+const estimatedHeights = computed(() => props.items.map((item,index) =>
+  estimateMessageRow(item, props.items[index - 1], viewportWidth.value, !!props.mobile)))
+
 const layout = computed(() => {
   void layoutVersion.value
   let top = 0
   return props.items.map((item, index) => {
     const key = keys.value[index] || `message:${item.id}`
-    const estimate = estimateMessageRow(item, props.items[index - 1], viewportWidth.value, !!props.mobile)
-    const height = measuredHeights.get(key) || estimate
+    const height = measuredHeights.get(key) || estimatedHeights.value[index]
     const row = { item, index, key, top, height }
     top += height
     return row
@@ -147,6 +151,11 @@ function scheduleScrollIdle() {
     // Only after native momentum is quiet: trim the retained virtual window,
     // preserving the *current* visible anchor, not a prior scroll frame.
     const current = readAnchor()
+    // A short intentional swipe away from the bottom must not be mistaken
+    // for a request to stick to the latest message when momentum ends.
+    if (current && scrollContainer) {
+      current.nearBottom = scrollContainer.scrollHeight - scrollContainer.scrollTop - scrollContainer.clientHeight <= 1
+    }
     userScrolling.value = false
     snapshot = current
     scheduleRestore(current)
@@ -356,7 +365,6 @@ function scheduleResizeFrame() {
 function handleScroll() {
   if ((touching || userScrolling.value) && scrollContainer) {
     beginUserMotion()
-    scheduleScrollIdle()
   }
   if (scrollFrame) return
   scrollFrame = requestAnimationFrame(() => {
