@@ -55,7 +55,7 @@
         </div>
 
 
-        <div ref="listEl" class="msg-scroll">
+        <div ref="listEl" class="msg-scroll" tabindex="0" role="region" aria-label="聊天消息">
           <div class="load-more">
             <template v-if="scroll.loading.value">
               <span class="spinner"></span>
