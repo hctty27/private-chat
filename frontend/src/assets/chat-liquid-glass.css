@@ -231,3 +231,90 @@
   }
   :root :is(.incoming-call-overlay,.voice-call-overlay:not(.video)){background:#18181b;backdrop-filter:none;-webkit-backdrop-filter:none}
 }
+
+/* Desktop message history only: keep the native scrollbar (wheel, keyboard
+   and thumb dragging) but remove heavy system chrome. The 6px Chromium/WebKit
+   gutter matches the existing desktop width, and is stable across overflow.
+   Touch/mobile routes, including landscape, keep their original scrolling. */
+@media (min-width:768px) and (hover:hover) and (pointer:fine) {
+  :root .chat-page:has(.sidebar) .msg-scroll {
+    --chat-scroll-thumb: #85909f;
+    --chat-scroll-thumb-active: #657387;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: var(--chat-scroll-thumb) transparent;
+  }
+  :root .chat-page:has(.sidebar) .msg-scroll:hover {
+    scrollbar-color: var(--chat-scroll-thumb-active) transparent;
+  }
+  :root .chat-page:has(.sidebar) .msg-scroll:focus-visible {
+    outline: 2px solid var(--chat-accent);
+    outline-offset: -2px;
+  }
+  @media (prefers-color-scheme:dark) {
+    :root .chat-page:has(.sidebar) .msg-scroll {
+      --chat-scroll-thumb: #6a778a;
+      --chat-scroll-thumb-active: #a8b3c5;
+    }
+  }
+  /* Modern Blink and WebKit support exact styling. Keep the standard thin
+     scrollbar above as the fallback for engines such as Gecko. */
+  @supports selector(::-webkit-scrollbar) {
+    :root .chat-page:has(.sidebar) .msg-scroll,
+    :root .chat-page:has(.sidebar) .msg-scroll:hover {
+      scrollbar-width: auto;
+      scrollbar-color: auto;
+    }
+    :root .chat-page:has(.sidebar) .msg-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+      background: transparent;
+    }
+    :root .chat-page:has(.sidebar) .msg-scroll::-webkit-scrollbar-track,
+    :root .chat-page:has(.sidebar) .msg-scroll::-webkit-scrollbar-corner {
+      background: transparent;
+      border: 0;
+      box-shadow: none;
+    }
+    :root .chat-page:has(.sidebar) .msg-scroll::-webkit-scrollbar-thumb {
+      background: var(--chat-scroll-thumb);
+      border: 0;
+      border-radius: 999px;
+      box-shadow: none;
+    }
+    :root .chat-page:has(.sidebar) .msg-scroll::-webkit-scrollbar-thumb:hover,
+    :root .chat-page:has(.sidebar) .msg-scroll::-webkit-scrollbar-thumb:active {
+      background: var(--chat-scroll-thumb-active);
+    }
+    :root .chat-page:has(.sidebar) .msg-scroll::-webkit-scrollbar-button {
+      display: none;
+      width: 0;
+      height: 0;
+    }
+  }
+  @media (prefers-contrast:more) {
+    :root .chat-page:has(.sidebar) .msg-scroll {
+      --chat-scroll-thumb: var(--chat-label);
+      --chat-scroll-thumb-active: var(--chat-label);
+    }
+  }
+  @media (forced-colors:active) {
+    :root .chat-page:has(.sidebar) .msg-scroll,
+    :root .chat-page:has(.sidebar) .msg-scroll:hover {
+      scrollbar-width: auto;
+      scrollbar-color: auto;
+      --chat-scroll-thumb: CanvasText;
+      --chat-scroll-thumb-active: Highlight;
+    }
+    :root .chat-page:has(.sidebar) .msg-scroll::-webkit-scrollbar {
+      width: 12px;
+      height: 12px;
+    }
+    :root .chat-page:has(.sidebar) .msg-scroll::-webkit-scrollbar-thumb {
+      background: CanvasText;
+    }
+    :root .chat-page:has(.sidebar) .msg-scroll::-webkit-scrollbar-track {
+      background: Canvas;
+    }
+  }
+}
