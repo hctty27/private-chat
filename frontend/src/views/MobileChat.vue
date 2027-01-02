@@ -15,7 +15,7 @@
       />
     </div>
 
-    <div v-else class="chat-page" :class="{ 'keyboard-open': keyboardOpen, 'show-bottom-button': scroll.showBottomButton.value && !emojiOpen }" :style="chatPageStyle">
+    <div v-else class="chat-page" :class="{ 'keyboard-open': keyboardOpen, 'show-bottom-button': scroll.showBottomButton.value && !emojiOpen, 'rail-active': !!replyingTo || scroll.showBottomButton.value }" :style="chatPageStyle">
       <div class="chat-head">
         <button class="back tap-target" type="button" aria-label="返回消息列表" @click="requestBack"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14 5-7 7 7 7"/></svg></button>
         <div class="ch-info">
@@ -793,13 +793,21 @@ body.mobile-chat-viewport { position: fixed; inset: 0; }
 .emoji-big { font-size: 52px; line-height: 1.2; }
 .read-tag { margin-top: 2px; padding-right: 4px; }
 .mobile-bottom-rail {
-  flex: 0 0 58px;
+  flex: 0 0 0;
+  height: 0;
   min-width: 0;
   box-sizing: border-box;
   display: flex;
   align-items: flex-start;
   justify-content: flex-end;
-  padding: 0 8px 14px;
+  padding: 0 8px;
+  overflow: hidden;
+}
+.chat-page.rail-active .mobile-bottom-rail {
+  flex: 0 0 58px;
+  height: 58px;
+  padding-bottom: 14px;
+  overflow: visible;
 }
 .empty-tip { display: flex; align-items: center; justify-content: center; height: 100%; color: #999; font-size: 14px; }
 .emoji-box { background: #f7f7f8; border-top: 1px solid rgba(0,0,0,0.08); flex-shrink: 0; height: min(36dvh, 300px); max-height: 300px; min-height: 190px; animation: slideUp .18s ease-out; }
