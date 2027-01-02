@@ -59,6 +59,20 @@ def run(browser,engine,mobile,width,dark):
     expect(bar.locator('.reply-composer-summary')).to_have_text('好的，我记住啦。')
     page.wait_for_timeout(250);after=geometry(page)
     assert all(abs(a-b)<=2 for a,b in zip(before,after)),(before,after)
+    if not mobile:
+        bbar=bar.bounding_box();pane=page.locator('.msg-scroll').bounding_box()
+        composer=page.locator('.input-bar').bounding_box()
+        assert bbar and pane and composer
+        assert 28<=bbar['height']<=32 and 80<=bbar['width']<=350,bbar
+        assert abs(bbar['x']-composer['x'])<=1,(bbar,composer)
+        assert bbar['y']>=pane['y']+pane['height']-1 and 5<=composer['y']-(bbar['y']+bbar['height'])<=9,(bbar,pane,composer)
+        page.get_by_role('button',name='表情',exact=True).click()
+        emoji=page.locator('.emoji-box');expect(emoji).to_be_visible()
+        picker=emoji.bounding_box(); assert picker and 4<=bbar['y']-(picker['y']+picker['height'])<=8,(picker,bbar)
+        assert abs(picker['x']-composer['x'])<=1 and abs(bbar['x']-picker['x'])<=1,(picker,bbar,composer)
+        page.screenshot(path=str(OUT/f'{name}-composer-with-emoji.png'),animations='disabled')
+        page.get_by_role('button',name='关闭表情面板').click()
+        assert all(abs(a-b)<=2 for a,b in zip(before,geometry(page)))
     page.screenshot(path=str(OUT/f'{name}-composer.png'),animations='disabled')
     page.get_by_role('button',name='取消引用').click();expect(bar).to_have_count(0)
     page.wait_for_timeout(100);assert all(abs(a-b)<=2 for a,b in zip(before,geometry(page)))
@@ -71,7 +85,18 @@ def run(browser,engine,mobile,width,dark):
     expect(old.locator('.bubble')).to_have_text('这是一条尚未加载的较早历史消息')
     assert state['original']==0 and state['preview']==0
     # Return to the existing exact quote, send a new one, preserve actual ID.
-    page.locator('.new-message-button').click()
+    jump=page.locator('.new-message-button');expect(jump).to_be_visible()
+    if not mobile:
+        pane=page.locator('.msg-scroll').bounding_box()
+        button=jump.bounding_box()
+        composer=page.locator('.input-bar').bounding_box()
+        assert pane and button and composer
+        assert jump.get_attribute('aria-label')=='回到底部'
+        assert jump.locator('svg').count()==1 and button['width']<=36 and button['height']<=32,button
+        assert button['y']>=pane['y']+pane['height']-1 and 7<=composer['y']-(button['y']+button['height'])<=12,(button,pane,composer)
+        assert abs((button['x']+button['width']/2)-(pane['x']+pane['width']/2))<=6,(button,pane)
+        page.screenshot(path=str(OUT/f'{name}-bottom-arrow.png'),animations='disabled')
+    jump.click()
     expect(row).to_be_visible()
     page.wait_for_timeout(650) # settle the actual smooth return to latest before opening menu
     b.focus();page.keyboard.press('Shift+F10');page.get_by_role('menuitem',name='引用').click()
