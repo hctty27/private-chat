@@ -15,7 +15,7 @@
       />
     </div>
 
-    <div v-else class="chat-page" :class="{ 'keyboard-open': keyboardOpen }" :style="chatPageStyle">
+    <div v-else class="chat-page" :class="{ 'keyboard-open': keyboardOpen, 'show-bottom-button': scroll.showBottomButton.value && !emojiOpen }" :style="chatPageStyle">
       <div class="chat-head">
         <button class="back tap-target" type="button" aria-label="返回消息列表" @click="requestBack"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14 5-7 7 7 7"/></svg></button>
         <div class="ch-info">
@@ -139,12 +139,14 @@
         </VirtualMessageList>
       </div>
 
-      <NewMessageButton
-        class="new-message-entry"
-        :visible="scroll.showBottomButton.value && !emojiOpen"
-        :count="scroll.newMessageCount.value"
-        @click="scroll.scrollToBottomAndClear(true)"
-      />
+      <div class="mobile-bottom-rail">
+        <NewMessageButton
+          compact
+          :visible="scroll.showBottomButton.value && !emojiOpen"
+          :count="scroll.newMessageCount.value"
+          @click="scroll.scrollToBottomAndClear(true)"
+        />
+      </div>
 
       <MediaPreview
         :visible="previewVisible"
@@ -311,7 +313,6 @@ const inputFocused = ref(false)
 const keyboardOpen = ref(false)
 const viewportHeight = ref(0)
 const viewportTop = ref(0)
-const composerHeight = ref(70)
 const gallery = useChatMediaGallery(() => chatStore.messages, () => chatStore.currentContact?.userId, uid)
 const { previewVisible, previewUrl, previewType, previewPosterUrl } = gallery
 const scrollMemory = useConversationScrollMemory()
@@ -354,9 +355,7 @@ const {
 
 const isIOS = isIOSDevice()
 const chatPageStyle = computed(() => {
-  const style: Record<string, string> = {
-    '--composer-height': `${composerHeight.value}px`,
-  }
+  const style: Record<string, string> = {}
   if (viewportHeight.value) {
     style.height = `${viewportHeight.value}px`
     style.transform = `translateY(${viewportTop.value}px)`
@@ -366,7 +365,6 @@ const chatPageStyle = computed(() => {
 
 let vvHandler: (() => void) | null = null
 let keyboardState: MobileKeyboardState | undefined
-let composerResizeObserver: ResizeObserver | null = null
 let unsubscribeHistory: (() => void) | null = null
 let historySyncSeq = 0
 let historyBackPending = false
@@ -396,30 +394,12 @@ onMounted(async () => {
   })
 })
 
-watch(inputBarEl, (el) => {
-  composerResizeObserver?.disconnect()
-  composerResizeObserver = null
-  if (!el) return
-
-  const syncComposerHeight = () => {
-    composerHeight.value = el.getBoundingClientRect().height
-  }
-  syncComposerHeight()
-
-  if (typeof ResizeObserver !== 'undefined') {
-    composerResizeObserver = new ResizeObserver(syncComposerHeight)
-    composerResizeObserver.observe(el)
-  }
-})
-
 onUnmounted(() => {
   unlockMobileViewport()
   historySyncSeq += 1
   unsubscribeHistory?.()
   scrollMemory.clearAll()
   drafts.clearAll()
-  composerResizeObserver?.disconnect()
-  composerResizeObserver = null
   if (vvHandler) {
     window.removeEventListener('resize', vvHandler)
     window.visualViewport?.removeEventListener('resize', vvHandler)
@@ -812,7 +792,15 @@ body.mobile-chat-viewport { position: fixed; inset: 0; }
 .message-text { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
 .emoji-big { font-size: 52px; line-height: 1.2; }
 .read-tag { margin-top: 2px; padding-right: 4px; }
-.new-message-entry { position: absolute; right: 16px; bottom: calc(var(--composer-height, 70px) + 12px); z-index: 20; }
+.mobile-bottom-rail {
+  flex: 0 0 58px;
+  min-width: 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 0 8px 14px;
+}
 .empty-tip { display: flex; align-items: center; justify-content: center; height: 100%; color: #999; font-size: 14px; }
 .emoji-box { background: #f7f7f8; border-top: 1px solid rgba(0,0,0,0.08); flex-shrink: 0; height: min(36dvh, 300px); max-height: 300px; min-height: 190px; animation: slideUp .18s ease-out; }
 @keyframes slideUp { from { transform: translateY(100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
