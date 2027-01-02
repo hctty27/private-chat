@@ -58,12 +58,17 @@ describe('chat interaction performance guards', () => {
     }
   })
 
-  it('positions the mobile new-message control from the measured composer height', () => {
-    expect(mobileChatSource).toContain('const composerHeight = ref(70)')
-    expect(mobileChatSource).toContain('new ResizeObserver(syncComposerHeight)')
-    expect(mobileChatSource).toContain("'--composer-height': `${composerHeight.value}px`")
+  it('keeps the mobile new-message control in a fixed rail outside message history and composer', () => {
+    const rail = mobileChatSource.indexOf('class="mobile-bottom-rail"')
+    expect(rail).toBeGreaterThan(mobileChatSource.indexOf('</VirtualMessageList>'))
+    expect(rail).toBeLessThan(mobileChatSource.indexOf('ref="inputBarEl"'))
+    expect(mobileChatSource).toMatch(/class="mobile-bottom-rail">\s*<NewMessageButton\s+compact/)
+    expect(mobileChatSource).toMatch(/\.mobile-bottom-rail\s*\{[^}]*flex:\s*0 0 0/s)
+    expect(mobileChatSource).toMatch(/\.chat-page\.rail-active \.mobile-bottom-rail\s*\{[^}]*flex:\s*0 0 58px/s)
+    expect(mobileChatSource).toContain("'rail-active': !!replyingTo || scroll.showBottomButton.value")
     expect(mobileChatSource).toContain(':visible="scroll.showBottomButton.value && !emojiOpen"')
-    expect(mobileChatSource).toContain('bottom: calc(var(--composer-height, 70px) + 12px)')
+    expect(mobileChatSource).not.toContain('new ResizeObserver(syncComposerHeight)')
+    expect(mobileChatSource).not.toContain('--composer-height')
   })
 
   it('virtualizes desktop and mobile message rows with measured variable heights', () => {
