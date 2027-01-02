@@ -206,7 +206,7 @@
   background:var(--chat-selected);color:var(--chat-accent);
 }
 :root .chat-page:has(.sidebar) .reply-composer-bar{
-  left:0;right:auto;bottom:calc(100% + 1px);
+  left:-1px;right:auto;bottom:calc(100% + 7px);margin:0;
   width:max-content;max-width:min(440px,calc(100% - 16px));height:30px;
   border-radius:999px;padding:0 3px 0 10px;gap:5px;box-shadow:none;
 }
@@ -215,9 +215,10 @@
 }
 :root .chat-page:has(.sidebar) .reply-composer-close{width:26px;height:26px;flex-basis:26px;font-size:18px}
 :root .chat-page:has(.sidebar) .reply-composer-preview{width:22px;height:22px;flex-basis:22px}
+:root .chat-page:has(.sidebar) .input-bar .emoji-box{left:-1px}
 :root .chat-page:has(.sidebar) .input-bar:has(.reply-composer-bar) .emoji-box{
-  bottom:calc(100% + 37px);
-  max-height:min(280px,max(0px,calc(var(--emoji-available,180px) - 30px)));
+  bottom:calc(100% + 43px);
+  max-height:min(280px,max(0px,calc(var(--emoji-available,180px) - 36px)));
 }
 :root .logout-confirm-box :is(.el-message-box__title,.el-message-box__content){color:var(--chat-label)}
 :root .logout-confirm-box .el-message-box__btns button{border-radius:18px}

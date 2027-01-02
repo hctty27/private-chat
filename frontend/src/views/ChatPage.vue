@@ -571,12 +571,12 @@ html, body, #app { margin: 0; padding: 0; width: 100%; height: 100%; overflow: h
 .ch-status { min-width: 0; height: 16px; white-space: nowrap; font-size: 12px; color: #999; }
 .msg-scroll { flex: 1; overflow-y: auto; overflow-anchor: none; padding: 12px; background: #ededed; }
 .desktop-bottom-rail {
-  flex: 0 0 40px;
+  flex: 0 0 48px;
   min-width: 0;
   box-sizing: border-box;
   display: grid;
   place-items: center;
-  padding-bottom: 8px;
+  padding-bottom: 16px;
 }
 .load-more { text-align: center; height: 44px; padding: 0 8px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 8px; }
 .load-text { font-size: 12px; color: #999; }

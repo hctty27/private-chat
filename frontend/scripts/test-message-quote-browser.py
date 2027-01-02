@@ -64,11 +64,12 @@ def run(browser,engine,mobile,width,dark):
         composer=page.locator('.input-bar').bounding_box()
         assert bbar and pane and composer
         assert 28<=bbar['height']<=32 and 80<=bbar['width']<=350,bbar
-        assert 0<=bbar['x']-composer['x']<=16,bbar
-        assert bbar['y']>=pane['y']+pane['height']-1 and bbar['y']+bbar['height']<=composer['y']+1,(bbar,pane,composer)
+        assert abs(bbar['x']-composer['x'])<=1,(bbar,composer)
+        assert bbar['y']>=pane['y']+pane['height']-1 and 5<=composer['y']-(bbar['y']+bbar['height'])<=9,(bbar,pane,composer)
         page.get_by_role('button',name='表情',exact=True).click()
         emoji=page.locator('.emoji-box');expect(emoji).to_be_visible()
-        picker=emoji.bounding_box(); assert picker and picker['y']+picker['height']<=bbar['y']+1,(picker,bbar)
+        picker=emoji.bounding_box(); assert picker and 4<=bbar['y']-(picker['y']+picker['height'])<=8,(picker,bbar)
+        assert abs(picker['x']-composer['x'])<=1 and abs(bbar['x']-picker['x'])<=1,(picker,bbar,composer)
         page.screenshot(path=str(OUT/f'{name}-composer-with-emoji.png'),animations='disabled')
         page.get_by_role('button',name='关闭表情面板').click()
         assert all(abs(a-b)<=2 for a,b in zip(before,geometry(page)))
@@ -92,7 +93,7 @@ def run(browser,engine,mobile,width,dark):
         assert pane and button and composer
         assert jump.get_attribute('aria-label')=='回到底部'
         assert jump.locator('svg').count()==1 and button['width']<=36 and button['height']<=32,button
-        assert button['y']>=pane['y']+pane['height']-1 and button['y']+button['height']<=composer['y']+1,(button,pane,composer)
+        assert button['y']>=pane['y']+pane['height']-1 and 7<=composer['y']-(button['y']+button['height'])<=12,(button,pane,composer)
         assert abs((button['x']+button['width']/2)-(pane['x']+pane['width']/2))<=6,(button,pane)
         page.screenshot(path=str(OUT/f'{name}-bottom-arrow.png'),animations='disabled')
     jump.click()
