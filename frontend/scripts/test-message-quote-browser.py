@@ -51,6 +51,8 @@ def run(browser,engine,mobile,width,dark):
         insets=page.evaluate('''()=>{const p=document.querySelector('.chat-main').getBoundingClientRect(); const left=document.querySelector('[data-msg-id="100"] .bubble').getBoundingClientRect();const right=document.querySelector('[data-msg-id="99"] .bubble').getBoundingClientRect();return [left.left-p.left,p.right-right.right]}''')
         assert all(16<=x<=25 for x in insets),insets
     name=f'{engine}-'+('mobile' if mobile else 'desktop')+('-dark' if dark else '-light')
+    if mobile:
+        assert page.locator('.mobile-bottom-rail').evaluate('e=>e.getBoundingClientRect().height')<=1
     page.screenshot(path=str(OUT/f'{name}-quotes.png'),animations='disabled')
     b=row.locator('.bubble');b.focus();before=geometry(page)
     page.keyboard.press('Shift+F10')
@@ -58,7 +60,14 @@ def run(browser,engine,mobile,width,dark):
     bar=page.get_by_role('group',name='正在引用');expect(bar).to_be_visible()
     expect(bar.locator('.reply-composer-summary')).to_have_text('好的，我记住啦。')
     page.wait_for_timeout(250);after=geometry(page)
-    assert all(abs(a-b)<=2 for a,b in zip(before,after)),(before,after)
+    if mobile:
+        # Reserve the small rail only while needed. Preserve the visible
+        # bottom anchor as the viewport contracts, not the old raw height.
+        assert all(abs(a-b)<=2 for a,b in zip(before[:3],after[:3])),(before,after)
+        assert 56<=before[3]-after[3]<=60,(before,after)
+        assert abs((before[5]-before[4]-before[3])-(after[5]-after[4]-after[3]))<=3,(before,after)
+    else:
+        assert all(abs(a-b)<=2 for a,b in zip(before,after)),(before,after)
     if not mobile:
         bbar=bar.bounding_box();pane=page.locator('.msg-scroll').bounding_box()
         composer=page.locator('.input-bar').bounding_box()
@@ -87,10 +96,10 @@ def run(browser,engine,mobile,width,dark):
         picker=emoji.bounding_box();assert picker and 5<=bbar['y']-(picker['y']+picker['height'])<=9,(picker,bbar)
         page.screenshot(path=str(OUT/f'{name}-composer-with-emoji.png'),animations='disabled')
         page.get_by_role('button',name='关闭表情面板').tap()
-        assert all(abs(a-b)<=2 for a,b in zip(before,geometry(page)))
+        assert all(abs(a-b)<=2 for a,b in zip(after,geometry(page)))
     page.screenshot(path=str(OUT/f'{name}-composer.png'),animations='disabled')
     page.get_by_role('button',name='取消引用').click();expect(bar).to_have_count(0)
-    page.wait_for_timeout(100);assert all(abs(a-b)<=2 for a,b in zip(before,geometry(page)))
+    page.wait_for_timeout(250 if mobile else 100);assert all(abs(a-b)<=2 for a,b in zip(before,geometry(page)))
     # Existing quote must resolve its exact original ID through history; no
     # speculative file requests or identity substitution.
     old=page.locator('[data-msg-id="15"]');expect(old).to_have_count(0)
