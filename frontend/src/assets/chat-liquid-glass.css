@@ -82,7 +82,7 @@
 :root .chat-page .back {border:0;box-shadow:none;background:transparent;color:var(--chat-label);border-radius:12px}
 :root .chat-page .chat-head-actions button:not(:disabled):hover,:root .chat-page .back:hover {background:var(--chat-selected)}
 :root .chat-page .msg-scroll {padding:24px clamp(18px,4vw,54px) 24px;background:var(--chat-paper);min-height:0}
-:root .chat-page:has(.sidebar) .msg-scroll{padding-inline:18px}
+:root .chat-page:has(.sidebar) .msg-scroll{padding-inline:18px;padding-bottom:0}
 :root .chat-page .msg {padding-bottom:10px}
 :root .chat-page .bubble {max-width:min(76%,560px);border-radius:20px;padding:10px 14px;font-size:16px;line-height:1.48}
 :root .chat-page .bubble.mine{background:#0878e9;color:#fff;border-bottom-right-radius:7px}
@@ -194,6 +194,31 @@
 :root .chat-page .media-fallback{background:var(--chat-control);color:var(--chat-label)}
 :root .chat-page .media-fallback small{color:var(--chat-secondary)}
 :root .chat-page .new-message-button{background:#0878e9}
+/* The desktop rail is outside the scroll viewport: neither the down arrow
+   nor a compact quote tag can cover a message, and visibility never resizes
+   the history pane. Mobile retains its existing floating affordances. */
+:root .chat-page:has(.sidebar) .new-message-button.is-compact {
+  background:var(--chat-glass-fallback);color:var(--chat-label);
+  border:1px solid var(--chat-line);min-width:30px;min-height:30px;height:30px;
+  box-shadow:0 1px 3px var(--chat-glass-outline);
+}
+:root .chat-page:has(.sidebar) .new-message-button.is-compact:hover{
+  background:var(--chat-selected);color:var(--chat-accent);
+}
+:root .chat-page:has(.sidebar) .reply-composer-bar{
+  left:0;right:auto;bottom:calc(100% + 1px);
+  width:max-content;max-width:min(440px,calc(100% - 16px));height:30px;
+  border-radius:999px;padding:0 3px 0 10px;gap:5px;box-shadow:none;
+}
+:root .chat-page:has(.sidebar) .chat-main:has(.new-message-button) .reply-composer-bar{
+  max-width:min(440px,calc(50% - 48px));
+}
+:root .chat-page:has(.sidebar) .reply-composer-close{width:26px;height:26px;flex-basis:26px;font-size:18px}
+:root .chat-page:has(.sidebar) .reply-composer-preview{width:22px;height:22px;flex-basis:22px}
+:root .chat-page:has(.sidebar) .input-bar:has(.reply-composer-bar) .emoji-box{
+  bottom:calc(100% + 37px);
+  max-height:min(280px,max(0px,calc(var(--emoji-available,180px) - 30px)));
+}
 :root .logout-confirm-box :is(.el-message-box__title,.el-message-box__content){color:var(--chat-label)}
 :root .logout-confirm-box .el-message-box__btns button{border-radius:18px}
 :root .private-login{background:var(--chat-sidebar);color:var(--chat-label)}
