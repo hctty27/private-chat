@@ -132,7 +132,8 @@
   :root .mobile-root .chat-page .ch-status{font-size:11px;margin-top:1px}
   :root .mobile-root .chat-page .chat-head-actions{gap:0}
   :root .mobile-root .chat-page .back{color:var(--chat-accent);width:44px;height:44px}
-  :root .mobile-root .chat-page .msg-scroll{padding-top:22px;padding-bottom:0}
+  :root .mobile-root .chat-page .msg-scroll{padding-top:22px;padding-bottom:22px}
+  :root .mobile-root .chat-page.rail-active .msg-scroll{padding-bottom:0}
   :root .mobile-root .chat-page .bubble{max-width:82%;font-size:16px}
   :root .mobile-root .chat-page .bubble.visual-media {max-width:none}
   :root .mobile-root .chat-page .input-bar{margin:-6px 8px calc(6px + env(safe-area-inset-bottom));padding-bottom:0;border-radius:22px}
@@ -222,7 +223,8 @@
 }
 /* Mobile uses the same neutral icon and tag, with a full 44px touch
    target and a separate rail. The visible arrow stays smaller than its hit
-   area. Quote and arrow share the rail without covering history or each other. */
+   area. Reserve space only while an affordance is needed; the virtual
+   viewport preserves the current message anchor when its height changes. */
 :root .mobile-root .chat-page .new-message-button.is-compact {
   min-width:44px;min-height:44px;height:44px;max-width:80px;padding:0 12px;
   position:relative;isolation:isolate;background:transparent;color:var(--chat-label);
