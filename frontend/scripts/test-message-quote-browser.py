@@ -112,12 +112,15 @@ def run(browser,engine,mobile,width,dark):
         assert abs((button['x']+button['width']/2)-(pane['x']+pane['width']/2))<=6,(button,pane)
         page.screenshot(path=str(OUT/f'{name}-bottom-arrow.png'),animations='disabled')
     else:
+        # The fade's scale animation briefly shrinks the rendered box;
+        # measure the actual settled touch target rather than its first frame.
+        page.wait_for_function("""()=>{const b=document.querySelector('.new-message-button');return b&&b.getBoundingClientRect().height>=43.9&&Number(getComputedStyle(b).opacity)>=.99}""")
         pane=page.locator('.msg-scroll').bounding_box()
         button=jump.bounding_box()
         composer=page.locator('.input-bar').bounding_box()
         assert pane and button and composer
         assert jump.get_attribute('aria-label')=='回到底部'
-        assert jump.locator('svg').count()==1 and 43<=button['width']<=80 and 43<=button['height']<=45,button
+        assert jump.locator('svg').count()==1 and 43.9<=button['width']<=80 and 43.9<=button['height']<=45,button
         assert button['y']>=pane['y']+pane['height']-1 and 7<=composer['y']-(button['y']+button['height'])<=9,(button,pane,composer)
         page.screenshot(path=str(OUT/f'{name}-bottom-arrow.png'),animations='disabled')
         # Both controls may be present while replying to an older message.
